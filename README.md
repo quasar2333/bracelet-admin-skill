@@ -1,0 +1,50 @@
+# 手环平台管理员 Skill
+
+把手环校时、查批次、导入 Excel 和普通管理员的日常工作交给 WorkBuddy。首次在平台原有登录页验证身份，登录完成会介绍这个账号能做的事。
+
+## 给 WorkBuddy 发一句话
+
+> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.0.0 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
+
+需要 Node.js 20 或更新版本，以及 Chrome、Edge 或 Playwright Chromium。没有已知平台入口时，首次使用在本机窗口粘贴平时登录的网址。有了入口，使用者只需在平台页面输入自己的账号、密码及平台要求的验证码。登录有效期间，后面的任务直接使用本机会话。
+
+## 三种安装方式
+
+**用 npx 安装到 WorkBuddy**。在终端运行下列一行，安装器写入当前用户的 `.workbuddy/skills/bracelet-admin-skill`。
+
+```sh
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.0.0 bracelet-admin install workbuddy
+```
+
+**用 npm 安装命令行**。包来源为 GitHub 的固定版本，npm 负责安装。安装后可以直接使用 `bracelet-admin`，也可以把技能安装到 Codex、Claude 或兼容 Agent Skills 的目录。
+
+```sh
+npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.0.0
+bracelet-admin install workbuddy
+```
+
+**用 Git 或 ZIP 安装**。从 [v1.0.0 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.0.0) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
+
+```sh
+npm ci --ignore-scripts
+node scripts/cli.mjs install workbuddy
+```
+
+其他宿主将末尾的 `workbuddy` 换成 `codex`、`claude` 或 `agents`。自定义目录使用 `install workbuddy --dir 技能父目录`。若当前对话未发现新技能，在已安装技能列表中启用或开一个新对话。Windows、macOS 和 Linux 的命令相同。WorkBuddy 的技能管理也支持本地导入。[腾讯云技能说明](https://cloud.tencent.com/document/product/1831/134432)
+
+## 可以直接怎么说
+
+- “给三年级二班已经绑定手环的学生校时。先让我看人数，执行后告诉我哪些还没成功。”
+- “查固定网关最近一次校时批次的进度，列出失败任务。”
+- “把这份学生名单导入平台，保留已有数据，把平台返回的导入结果告诉我。”
+- “帮我下载本次体检批次的模板。我填好后再导入。”
+- “把我能访问的班级和最近的体测记录查出来。”
+- “列出我这个账号可以做的全部操作。”
+
+[普通管理员功能目录](references/catalog.md)列出了 41 个菜单页面和菜单外的个人及业务功能。[命令手册](references/commands.md)列出校时、导入、模板、查询、报表和真实页面操作的用法。权限较少的账号会看到较短的清单。
+
+## 登录与退出
+
+使用者直接在平台网页完成登录，本工具只在操作系统当前用户的配置目录保存登录网址、账号编号和会话令牌。密码留在平台原有登录流程中。会话过期后，工具会再次打开登录页；换账号使用 `login`，退出使用 `logout`。公共包中没有预设学校、平台主机、服务器配置或账号。生产网址及登录令牌始终留在使用者本机。优先使用 HTTPS 入口，旧部署的 HTTP 入口只适合可信网络。
+
+安装器只写入选择的技能目录。卸载时先运行 `logout`，再移除技能目录。可按需清理本地操作回执，位置见命令手册。

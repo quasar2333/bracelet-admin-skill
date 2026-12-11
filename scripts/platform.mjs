@@ -1,0 +1,213 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import path from 'node:path'
+
+export const pages = JSON.parse(
+  await readFile(new URL('../references/pages.json', import.meta.url)),
+)
+export const root =
+  process.env.BRACELET_CONFIG_DIR ||
+  path.join(
+    process.platform === 'win32'
+      ? process.env.LOCALAPPDATA || homedir()
+      : process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config'),
+    'bracelet-admin-skill',
+  )
+const sessionFile = path.join(root, 'session.json')
+
+export function originOf(value) {
+  if (!value)
+    throw new Error(
+      '请从已打开的平台登录页取网址，或由使用者提供平台登录网址。',
+    )
+  const url = new URL(value)
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password
+  )
+    throw new Error('请输入平台的 HTTP(S) 登录网址。')
+  return url.origin
+}
+export async function session() {
+  try {
+    return JSON.parse(await readFile(sessionFile, 'utf8'))
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+export async function saveSession(value) {
+  await mkdir(root, { recursive: true, mode: 0o700 })
+  const tmp = path.join(root, randomUUID())
+  try {
+    await writeFile(tmp, JSON.stringify(value), { flag: 'wx', mode: 0o600 })
+    await rename(tmp, sessionFile)
+  } finally {
+    await rm(tmp, { force: true })
+  }
+}
+export async function forget() {
+  await rm(sessionFile, { force: true })
+}
+
+export class PlatformError extends Error {
+  constructor(code, message) {
+    super(message)
+    this.code = code
+  }
+}
+export async function call(
+  s,
+  route,
+  { method = 'GET', query = {}, body, binary = false } = {},
+) {
+  if (!/^\/[a-zA-Z0-9/_-]+$/.test(route)) throw new Error('无效的业务路径。')
+  const url = new URL('/api' + route, s.origin)
+  url.search = new URLSearchParams(query)
+  let res
+  try {
+    res = await fetch(url, {
+      method,
+      body,
+      redirect: 'error',
+      signal: AbortSignal.timeout(90000),
+      headers: { Authorization: 'Bearer ' + s.token },
+    })
+  } catch {
+    throw new PlatformError(
+      'network',
+      '连接中断、超时或站点发生跳转。已提交的写入请先查平台记录。',
+    )
+  }
+  if (res.status === 401)
+    throw new PlatformError(401, '会话已过期，请重新登录。')
+  if (res.status === 403)
+    throw new PlatformError(403, '当前账号没有此操作的权限。')
+  if (!res.ok)
+    throw new PlatformError(res.status, '平台返回 HTTP ' + res.status)
+  if (binary && !res.headers.get('content-type')?.includes('json')) {
+    const bytes = Buffer.from(await res.arrayBuffer())
+    if (bytes.subarray(0, 4).toString('hex') === '504b0304') return bytes
+    throw new Error('平台未返回 Excel 工作簿。')
+  }
+  const data = await res.json().catch(() => {
+    throw new Error('平台响应格式不匹配，请检查平台登录网址。')
+  })
+  if (
+    (data.code !== undefined && ![200, '200'].includes(data.code)) ||
+    data.success === false ||
+    data.data?.success === false
+  ) {
+    const code = Number(data.code)
+    if (code === 401 || code === 403)
+      throw new PlatformError(
+        code,
+        code === 401
+          ? '会话已过期，请重新登录。'
+          : '当前账号没有此操作的权限。',
+      )
+    throw new PlatformError(
+      code || 'rejected',
+      String(
+        data.data?.message || data.msg || data.message || '平台未接受操作。',
+      )
+        .replace(/<[^>]*>/g, ' ')
+        .slice(0, 1000),
+    )
+  }
+  if (binary) throw new Error('平台返回了消息，未收到 Excel 工作簿。')
+  return data
+}
+function routeMap(rows, prefix = '', found = new Map()) {
+  for (const row of rows) {
+    const item = String(row.path || '')
+    const full = item.startsWith('/') ? item : prefix + '/' + item
+    if (!/^\/(?!\/)[\w\-/]*$/.test(full)) continue
+    if (row.component) found.set(row.component, full)
+    if (Array.isArray(row.children))
+      routeMap(row.children, full.replace(/\/$/, ''), found)
+  }
+  return found
+}
+export async function access(s) {
+  const info = await call(s, '/getInfo')
+  if (
+    info?.user?.admin !== false ||
+    !info.user.userId ||
+    String(info.user.userId) === '1' ||
+    !Array.isArray(info.permissions) ||
+    info.permissions.includes('*:*:*') ||
+    info.roles?.includes('admin')
+  ) {
+    throw new PlatformError(
+      'role',
+      '请使用普通管理或业务账号。此工具要求平台能确认账号的普通权限。',
+    )
+  }
+  if (s.userId && String(info.user.userId) !== s.userId)
+    throw new Error('账号已变化，请重新登录。')
+  const routes = await call(s, '/getRouters')
+  if (!Array.isArray(routes.data)) throw new Error('未取得平台菜单。')
+  const available = routeMap(routes.data)
+  const permits = new Set(info.permissions)
+  const menu = pages
+    .filter((page) => available.has(page.component))
+    .map((page) => ({
+      key: page.key,
+      title: page.title,
+      group: page.group,
+      path: available.get(page.component),
+      actions: Object.fromEntries(
+        Object.entries(page.actions).filter(([key]) => permits.has(key)),
+      ),
+    }))
+  return {
+    userId: String(info.user.userId),
+    username: info.user.userName,
+    menu,
+  }
+}
+export function requirePage(profile, key, permission) {
+  const page = profile.menu.find((p) => p.key === key)
+  if (!page || (permission && !Object.hasOwn(page.actions, permission)))
+    throw new PlatformError(403, '当前账号未获此菜单或操作授权。')
+  return page
+}
+export function guide(profile) {
+  const groups = Object.groupBy
+    ? Object.groupBy(profile.menu, (p) => p.group)
+    : profile.menu.reduce((all, p) => {
+        ;(all[p.group] ||= []).push(p)
+        return all
+      }, {})
+  const can = (p) => profile.menu.some((page) => Object.hasOwn(page.actions, p))
+  const examples = []
+  if (can('watch:commandBatch:timeSync'))
+    examples.push('给固定网关覆盖的手环创建校时批次，告诉我批次号和进度。')
+  if (can('watch:status:timeSync'))
+    examples.push('列出这个班已绑定的手环，给我选中的学生校时。')
+  const imports = profile.menu
+    .filter((p) =>
+      Object.keys(p.actions).some(
+        (k) => k.endsWith(':import') && !k.startsWith('tool:'),
+      ),
+    )
+    .map((p) => p.title)
+  if (imports.length)
+    examples.push(
+      '下载“' + imports[0] + '”的导入模板，再帮我把填好的 Excel 导入。',
+    )
+  if (profile.menu.length)
+    examples.push('列出我能做的操作；帮我打开' + profile.menu[0].title + '。')
+  return {
+    account: profile.username,
+    menuCount: profile.menu.length,
+    groups: Object.fromEntries(
+      Object.entries(groups).map(([k, v]) => [k, v.map((p) => p.title)]),
+    ),
+    importPages: imports,
+    examples,
+  }
+}

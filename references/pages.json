@@ -1,0 +1,552 @@
+[
+  {
+    "key": "biz/teacher",
+    "component": "biz/teacher/index",
+    "title": "老师管理",
+    "group": "教学与学生",
+    "actions": {
+      "biz:teacher:add": "老师新增",
+      "biz:teacher:edit": "老师修改",
+      "biz:teacher:list": "老师查询",
+      "biz:teacher:query": "老师查询详情",
+      "biz:teacher:remove": "老师删除"
+    }
+  },
+  {
+    "key": "biz/classOverview",
+    "component": "biz/classOverview/index",
+    "title": "班级概览",
+    "group": "教学与学生",
+    "actions": {
+      "biz:classOverview:list": "班级概览"
+    }
+  },
+  {
+    "key": "biz/studentInfo",
+    "component": "biz/studentInfo/index",
+    "title": "学生管理",
+    "group": "教学与学生",
+    "actions": {
+      "biz:studentInfo:add": "学生新增",
+      "biz:studentInfo:edit": "学生修改",
+      "biz:studentInfo:export": "学生导出",
+      "biz:studentInfo:import": "学生导入",
+      "biz:studentInfo:list": "查询学生名单",
+      "biz:studentInfo:query": "学生查询详情",
+      "biz:studentInfo:remove": "学生删除",
+      "biz:studentInfo:resetPwd": "学生重置密码"
+    }
+  },
+  {
+    "key": "biz/studentCard",
+    "component": "biz/studentCard/index",
+    "title": "学生卡片",
+    "group": "教学与学生",
+    "actions": {
+      "biz:studentInfo:list": "学生卡片"
+    }
+  },
+  {
+    "key": "biz/deviceInfo",
+    "component": "biz/deviceInfo/index",
+    "title": "设备管理",
+    "group": "设备与网关",
+    "actions": {
+      "biz:deviceInfo:add": "设备新增",
+      "biz:deviceInfo:edit": "设备修改",
+      "biz:deviceInfo:export": "设备导出",
+      "biz:deviceInfo:import": "设备导入",
+      "biz:deviceInfo:list": "设备查询",
+      "biz:deviceInfo:query": "设备查询详情",
+      "biz:deviceInfo:remove": "设备删除"
+    }
+  },
+  {
+    "key": "biz/classInfo",
+    "component": "biz/classInfo/index",
+    "title": "年级班级管理",
+    "group": "教学与学生",
+    "actions": {
+      "biz:classInfo:add": "班级新增",
+      "biz:classInfo:edit": "班级修改",
+      "biz:classInfo:list": "班级查询",
+      "biz:classInfo:query": "班级查询详情",
+      "biz:classInfo:remove": "班级删除"
+    }
+  },
+  {
+    "key": "biz/teacherClassRel",
+    "component": "biz/teacherClassRel/index",
+    "title": "老师班级关系",
+    "group": "教学与学生",
+    "actions": {
+      "biz:teacherClassRel:add": "老师班级关系新增",
+      "biz:teacherClassRel:edit": "老师班级关系修改",
+      "biz:teacherClassRel:list": "老师班级关系查询",
+      "biz:teacherClassRel:query": "老师班级关系查询详情",
+      "biz:teacherClassRel:remove": "老师班级关系删除"
+    }
+  },
+  {
+    "key": "biz/studentDeviceBind",
+    "component": "biz/studentDeviceBind/index",
+    "title": "学生设备绑定",
+    "group": "设备与网关",
+    "actions": {
+      "biz:studentDeviceBind:add": "学生设备绑定新增",
+      "biz:studentDeviceBind:changeDevice": "学生设备更换",
+      "biz:studentDeviceBind:edit": "学生设备绑定修改",
+      "biz:studentDeviceBind:list": "学生设备绑定查询",
+      "biz:studentDeviceBind:query": "学生设备绑定查询详情",
+      "biz:studentDeviceBind:remove": "学生设备绑定删除"
+    }
+  },
+  {
+    "key": "biz/deviceReport",
+    "component": "biz/deviceReport/index",
+    "title": "手环上报信息",
+    "group": "设备与网关",
+    "actions": {
+      "biz:deviceReport:add": "手环上报新增",
+      "biz:deviceReport:edit": "手环上报修改",
+      "biz:deviceReport:list": "手环上报信息",
+      "biz:deviceReport:query": "手环上报查询",
+      "biz:deviceReport:remove": "手环上报删除",
+      "biz:deviceReport:repair": "修复该手环数据"
+    }
+  },
+  {
+    "key": "biz/sportRanking",
+    "component": "biz/sportRanking/index",
+    "title": "运动排行榜",
+    "group": "健康与体育",
+    "actions": {
+      "biz:sportRanking:list": "运动排行榜"
+    }
+  },
+  {
+    "key": "biz/studentReport",
+    "component": "biz/studentReport/index",
+    "title": "学生日报汇总",
+    "group": "健康与体育",
+    "actions": {
+      "biz:studentDailySummary:export": "学生日报汇总导出",
+      "biz:studentDailySummary:generate": "学生日报汇总生成",
+      "biz:studentDailySummary:list": "学生日报汇总",
+      "biz:studentDailySummary:query": "学生日报汇总查询"
+    }
+  },
+  {
+    "key": "biz/classDaily",
+    "component": "biz/classDaily/index",
+    "title": "班级日报汇总",
+    "group": "健康与体育",
+    "actions": {
+      "biz:classSportDaily:export": "班级日报汇总导出",
+      "biz:classSportDaily:generate": "班级日报汇总生成",
+      "biz:classSportDaily:list": "班级日报汇总",
+      "biz:classSportDaily:query": "班级日报汇总查询"
+    }
+  },
+  {
+    "key": "biz/heartRateAlarm",
+    "component": "biz/heartRateAlarm/index",
+    "title": "心率告警管理",
+    "group": "健康与体育",
+    "actions": {
+      "biz:heartRateAlarm:description": "心率告警事件描述",
+      "biz:heartRateAlarm:handle": "心率告警处理",
+      "biz:heartRateAlarm:list": "心率告警管理",
+      "biz:heartRateAlarm:query": "心率告警查询"
+    }
+  },
+  {
+    "key": "biz/healthExamBatch",
+    "component": "biz/healthExamBatch/index",
+    "title": "体检批次管理",
+    "group": "健康与体育",
+    "actions": {
+      "biz:healthExamBatch:add": "体检批次新增",
+      "biz:healthExamBatch:complete": "完成体检批次",
+      "biz:healthExamBatch:edit": "体检批次修改",
+      "biz:healthExamBatch:export": "体检批次导出",
+      "biz:healthExamBatch:generate": "体检名单生成",
+      "biz:healthExamBatch:list": "体检批次管理",
+      "biz:healthExamBatch:query": "体检批次查询",
+      "biz:healthExamBatch:remove": "体检批次删除",
+      "biz:healthExamBatch:start": "启动体检批次"
+    }
+  },
+  {
+    "key": "biz/healthExamStudent",
+    "component": "biz/healthExamStudent/index",
+    "title": "批次学生体检",
+    "group": "健康与体育",
+    "actions": {
+      "biz:healthExamStudent:edit": "学生体检录入",
+      "biz:healthExamStudent:export": "学生体检导出",
+      "biz:healthExamStudent:import": "学生体检导入",
+      "biz:healthExamStudent:list": "批次学生体检",
+      "biz:healthExamStudent:markAbsent": "学生标记缺检",
+      "biz:healthExamStudent:overwrite": "覆盖完成记录",
+      "biz:healthExamStudent:query": "学生体检查询",
+      "biz:healthExamStudent:remove": "批次学生移除",
+      "biz:healthExamStudent:restore": "学生恢复待检",
+      "biz:healthExamStudent:scopeAll": "全校体检数据权限"
+    }
+  },
+  {
+    "key": "biz/physicalTestStudent",
+    "component": "biz/physicalTestStudent/index",
+    "title": "学生体测管理",
+    "group": "健康与体育",
+    "actions": {
+      "biz:physicalTestStudent:edit": "学生体测修改",
+      "biz:physicalTestStudent:export": "学生体测导出",
+      "biz:physicalTestStudent:import": "体测成绩导入",
+      "biz:physicalTestStudent:list": "学生体测管理",
+      "biz:physicalTestStudent:overwrite": "覆盖已有成绩",
+      "biz:physicalTestStudent:query": "学生体测查询",
+      "biz:physicalTestStudent:remove": "学生体测删除",
+      "biz:physicalTestStudent:scopeAll": "全校体测数据权限"
+    }
+  },
+  {
+    "key": "biz/homework",
+    "component": "biz/homework/index",
+    "title": "体育作业管理",
+    "group": "健康与体育",
+    "actions": {
+      "biz:homework:add": "体育作业新增",
+      "biz:homework:edit": "体育作业修改",
+      "biz:homework:list": "体育作业管理",
+      "biz:homework:publish": "体育作业发布",
+      "biz:homework:query": "体育作业查询",
+      "biz:homework:remove": "体育作业删除",
+      "biz:homework:revoke": "体育作业撤回"
+    }
+  },
+  {
+    "key": "biz/gatewayInfo",
+    "component": "biz/gatewayInfo/index",
+    "title": "蓝牙网关管理",
+    "group": "设备与网关",
+    "actions": {
+      "biz:gatewayInfo:add": "蓝牙网关新增",
+      "biz:gatewayInfo:edit": "蓝牙网关修改",
+      "biz:gatewayInfo:export": "蓝牙网关导出",
+      "biz:gatewayInfo:list": "蓝牙网关管理",
+      "biz:gatewayInfo:query": "蓝牙网关查询",
+      "biz:gatewayInfo:remove": "蓝牙网关删除"
+    }
+  },
+  {
+    "key": "watch/status",
+    "component": "watch/status/index",
+    "title": "手环状态管理",
+    "group": "设备与网关",
+    "actions": {
+      "watch:status:detail": "命令明细",
+      "watch:status:getData": "获取全部存储数据",
+      "watch:status:history": "历史记录",
+      "watch:status:init": "手环初始化",
+      "watch:status:list": "手环状态查询",
+      "watch:status:screenLock": "设备锁屏",
+      "watch:status:screenUnlock": "设备解锁",
+      "watch:status:timeSync": "手动校时",
+      "watch:student:init:basic2": "初始化-基础信息2",
+      "watch:student:init:basic3": "初始化-基础信息3",
+      "watch:student:init:time": "初始化-校正时间",
+      "watch:student:init:workMode": "初始化-工作模式"
+    }
+  },
+  {
+    "key": "watch/gatewayScan",
+    "component": "watch/gatewayScan/index",
+    "title": "网关扫描手环",
+    "group": "设备与网关",
+    "actions": {
+      "watch:scan:batchTimeSync": "网关扫描手环批量校时",
+      "watch:scan:command": "网关扫描手环上报数据",
+      "watch:scan:history": "网关扫描手环历史记录",
+      "watch:scan:init": "网关扫描手环初始化",
+      "watch:scan:initCommand": "网关扫描手环分步初始化",
+      "watch:scan:query": "网关扫描手环查询",
+      "watch:scan:start": "网关扫描手环扫描",
+      "watch:scan:timeSync": "网关扫描手环校正时间",
+      "watch:scan:view": "网关扫描手环",
+      "watch:scanGateway:command": "网关扫描手环命令下发",
+      "watch:scanGateway:detail": "网关扫描手环命令明细",
+      "watch:scanGateway:history": "网关扫描手环历史记录",
+      "watch:scanGateway:init": "网关扫描手环初始化",
+      "watch:scanGateway:initCommand": "网关扫描手环分步初始化",
+      "watch:scanGateway:timeSync": "网关扫描手环校时",
+      "watch:scanGateway:view": "网关扫描手环查询"
+    }
+  },
+  {
+    "key": "watch/commandBatch",
+    "component": "watch/commandBatch/index",
+    "title": "批次任务管理",
+    "group": "设备与网关",
+    "actions": {
+      "watch:commandBatch:detail": "批次任务详情",
+      "watch:commandBatch:init": "创建初始化批次",
+      "watch:commandBatch:list": "批次任务查询",
+      "watch:commandBatch:timeSync": "创建校时批次"
+    }
+  },
+  {
+    "key": "biz/hb021Warning",
+    "component": "biz/hb021Warning/index",
+    "title": "手环异常告警",
+    "group": "设备与网关",
+    "actions": {
+      "biz:hb021Warning:ignore": "忽略手环异常告警",
+      "biz:hb021Warning:list": "手环异常告警查询",
+      "biz:hb021Warning:repair": "修复该手环数据",
+      "hb021:warning:add": "HB021告警新增",
+      "hb021:warning:edit": "HB021告警修改",
+      "hb021:warning:export": "HB021告警导出",
+      "hb021:warning:handle": "HB021告警处理",
+      "hb021:warning:ignore": "HB021告警忽略",
+      "hb021:warning:query": "HB021告警查询",
+      "hb021:warning:remove": "HB021告警删除"
+    }
+  },
+  {
+    "key": "watch/failures",
+    "component": "watch/failures/index",
+    "title": "操作记录管理",
+    "group": "设备与网关",
+    "actions": {
+      "watch:failure:ignore": "失败记录忽略",
+      "watch:failure:list": "操作记录管理",
+      "watch:failure:query": "失败记录查询",
+      "watch:failure:retry": "重试失败"
+    }
+  },
+  {
+    "key": "system/user",
+    "component": "system/user/index",
+    "title": "用户管理",
+    "group": "组织与账号",
+    "actions": {
+      "system:user:add": "用户新增",
+      "system:user:edit": "用户修改",
+      "system:user:export": "用户导出",
+      "system:user:import": "用户导入",
+      "system:user:list": "用户管理",
+      "system:user:query": "用户查询",
+      "system:user:remove": "用户删除",
+      "system:user:resetPwd": "重置密码"
+    }
+  },
+  {
+    "key": "system/role",
+    "component": "system/role/index",
+    "title": "角色管理",
+    "group": "组织与账号",
+    "actions": {
+      "system:role:add": "角色新增",
+      "system:role:edit": "角色修改",
+      "system:role:export": "角色导出",
+      "system:role:list": "角色管理",
+      "system:role:query": "角色查询",
+      "system:role:remove": "角色删除"
+    }
+  },
+  {
+    "key": "system/menu",
+    "component": "system/menu/index",
+    "title": "菜单管理",
+    "group": "组织与账号",
+    "actions": {
+      "system:menu:add": "菜单新增",
+      "system:menu:edit": "菜单修改",
+      "system:menu:list": "菜单管理",
+      "system:menu:query": "菜单查询",
+      "system:menu:remove": "菜单删除"
+    }
+  },
+  {
+    "key": "system/dept",
+    "component": "system/dept/index",
+    "title": "部门管理",
+    "group": "组织与账号",
+    "actions": {
+      "system:dept:add": "部门新增",
+      "system:dept:edit": "部门修改",
+      "system:dept:list": "部门管理",
+      "system:dept:query": "部门查询",
+      "system:dept:remove": "部门删除"
+    }
+  },
+  {
+    "key": "system/post",
+    "component": "system/post/index",
+    "title": "岗位管理",
+    "group": "组织与账号",
+    "actions": {
+      "system:post:add": "岗位新增",
+      "system:post:edit": "岗位修改",
+      "system:post:export": "岗位导出",
+      "system:post:list": "岗位管理",
+      "system:post:query": "岗位查询",
+      "system:post:remove": "岗位删除"
+    }
+  },
+  {
+    "key": "system/dict",
+    "component": "system/dict/index",
+    "title": "字典管理",
+    "group": "组织与账号",
+    "actions": {
+      "system:dict:add": "字典新增",
+      "system:dict:edit": "字典修改",
+      "system:dict:export": "字典导出",
+      "system:dict:list": "字典管理",
+      "system:dict:query": "字典查询",
+      "system:dict:remove": "字典删除"
+    }
+  },
+  {
+    "key": "system/config",
+    "component": "system/config/index",
+    "title": "参数设置",
+    "group": "组织与账号",
+    "actions": {
+      "system:config:add": "参数新增",
+      "system:config:edit": "参数修改",
+      "system:config:export": "参数导出",
+      "system:config:list": "参数设置",
+      "system:config:query": "参数查询",
+      "system:config:remove": "参数删除"
+    }
+  },
+  {
+    "key": "system/notice",
+    "component": "system/notice/index",
+    "title": "通知公告",
+    "group": "组织与账号",
+    "actions": {
+      "system:notice:add": "公告新增",
+      "system:notice:edit": "公告修改",
+      "system:notice:list": "通知公告",
+      "system:notice:query": "公告查询",
+      "system:notice:remove": "公告删除"
+    }
+  },
+  {
+    "key": "monitor/operlog",
+    "component": "monitor/operlog/index",
+    "title": "操作日志",
+    "group": "平台监控",
+    "actions": {
+      "monitor:operlog:export": "日志导出",
+      "monitor:operlog:list": "操作日志",
+      "monitor:operlog:query": "操作查询",
+      "monitor:operlog:remove": "操作删除"
+    }
+  },
+  {
+    "key": "monitor/logininfor",
+    "component": "monitor/logininfor/index",
+    "title": "登录日志",
+    "group": "平台监控",
+    "actions": {
+      "monitor:logininfor:export": "日志导出",
+      "monitor:logininfor:list": "登录日志",
+      "monitor:logininfor:query": "登录查询",
+      "monitor:logininfor:remove": "登录删除",
+      "monitor:logininfor:unlock": "账户解锁"
+    }
+  },
+  {
+    "key": "monitor/online",
+    "component": "monitor/online/index",
+    "title": "在线用户",
+    "group": "平台监控",
+    "actions": {
+      "monitor:online:batchLogout": "批量强退",
+      "monitor:online:forceLogout": "单条强退",
+      "monitor:online:list": "在线用户",
+      "monitor:online:query": "在线查询"
+    }
+  },
+  {
+    "key": "monitor/job",
+    "component": "monitor/job/index",
+    "title": "定时任务",
+    "group": "平台监控",
+    "actions": {
+      "monitor:job:add": "任务新增",
+      "monitor:job:changeStatus": "状态修改",
+      "monitor:job:edit": "任务修改",
+      "monitor:job:export": "任务导出",
+      "monitor:job:list": "定时任务",
+      "monitor:job:query": "任务查询",
+      "monitor:job:remove": "任务删除"
+    }
+  },
+  {
+    "key": "monitor/druid",
+    "component": "monitor/druid/index",
+    "title": "数据监控",
+    "group": "平台监控",
+    "actions": {
+      "monitor:druid:list": "数据监控"
+    }
+  },
+  {
+    "key": "monitor/server",
+    "component": "monitor/server/index",
+    "title": "服务监控",
+    "group": "平台监控",
+    "actions": {
+      "monitor:server:list": "服务监控"
+    }
+  },
+  {
+    "key": "monitor/cache",
+    "component": "monitor/cache/index",
+    "title": "缓存监控",
+    "group": "平台监控",
+    "actions": {
+      "monitor:cache:list": "查看缓存概况"
+    }
+  },
+  {
+    "key": "monitor/cache/list",
+    "component": "monitor/cache/list",
+    "title": "缓存列表",
+    "group": "平台监控",
+    "actions": {
+      "monitor:cache:list": "缓存列表"
+    }
+  },
+  {
+    "key": "tool/build",
+    "component": "tool/build/index",
+    "title": "表单构建",
+    "group": "平台工具",
+    "actions": {
+      "tool:build:list": "表单构建"
+    }
+  },
+  {
+    "key": "tool/gen",
+    "component": "tool/gen/index",
+    "title": "代码生成",
+    "group": "平台工具",
+    "actions": {
+      "tool:gen:code": "生成代码",
+      "tool:gen:edit": "生成修改",
+      "tool:gen:import": "导入代码",
+      "tool:gen:list": "代码生成",
+      "tool:gen:preview": "预览代码",
+      "tool:gen:query": "生成查询",
+      "tool:gen:remove": "生成删除"
+    }
+  }
+]
