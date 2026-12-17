@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises'
+import { observations, pulse, trendEvidence } from './report-check.mjs'
 import { call, requirePage } from './platform.mjs'
 import {
   deviceNo,
   deviceWorkbook,
   enrollment,
   inventory,
+  inspectPhotos,
   photos,
 } from './photos.mjs'
 
@@ -59,6 +61,21 @@ async function pairing(s, profile, file) {
   const rows = JSON.parse(await readFile(file, 'utf8'))
   if (!Array.isArray(rows) || !rows.length)
     throw new Error('需要非空绑定清单。')
+  if (
+    rows.some(
+      (r) =>
+        r &&
+        ['verified', 'model', 'firmware', 'tp'].some((key) =>
+          Object.hasOwn(r, key),
+        ),
+    )
+  ) {
+    const checked = inspectPhotos(rows)
+    if (checked.review.length || checked.duplicates.length)
+      throw new Error(
+        '按照片绑定时需要每只手环仅一张已核实的照片，请先处理待复核项和重复项。',
+      )
+  }
   const devices = await inventory(s, profile)
   const pending = [],
     existing = [],
@@ -158,7 +175,7 @@ export async function submitPair(s, profile, target) {
   return { msg: '已绑定并回读。' }
 }
 
-export async function followUp(s, profile, file) {
+export async function followUp(s, profile, file, trend = false) {
   if (!file) throw new Error('请指定 --file 设备照片核对清单。')
   const { report } = await photos({ file })
   const devices = []
@@ -213,8 +230,22 @@ export async function followUp(s, profile, file) {
         row.latest = last.reportTime
         row.steps = last.stepCountTotal
         row.battery = last.batteryLevel
-        row.heartRate = last.heartRate > 0 ? last.heartRate : null
-        row.distinctTimes = new Set(reports.map((r) => r.reportTime)).size
+        Object.assign(row, observations(reports))
+        row.heartRate = pulse(last) ? last.heartRate : null
+        if (trend) {
+          try {
+            const result = await call(
+              s,
+              '/biz/deviceReport/student-day-trend',
+              {
+                query: { studentId: b.studentId, reportDate: day },
+              },
+            )
+            row.trend = trendEvidence(reports, result.data?.deviceTrend)
+          } catch {
+            row.trend = { state: 'unavailable' }
+          }
+        }
       }
     } catch (e) {
       row.state = 'unverified'
@@ -225,6 +256,10 @@ export async function followUp(s, profile, file) {
     devices,
     review: report.review,
     duplicates: report.duplicates,
-    note: '最近记录不证明持续采集或所有指标可用。',
+    counts: devices.reduce((counts, row) => {
+      counts[row.state] = (counts[row.state] ?? 0) + 1
+      return counts
+    }, {}),
+    note: '每只检查当日返回的前 20 条，限当前绑定。学生趋势是五分钟汇总。最近有记录不证明持续采集或全指标可用。',
   }
 }

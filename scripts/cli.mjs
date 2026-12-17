@@ -28,7 +28,7 @@ const commands = {
   },
   enroll: { file: 'string' },
   pair: { file: 'string' },
-  verify: { file: 'string', out: 'string' },
+  verify: { file: 'string', out: 'string', trend: 'boolean' },
   login: { url: 'string' },
   status: {},
   guide: {},
@@ -188,7 +188,8 @@ async function main(args) {
     )
   }
   let result
-  if (cmd === 'verify') result = await followUp(s, profile, flags.file)
+  if (cmd === 'verify')
+    result = await followUp(s, profile, flags.file, flags.trend)
   if (cmd === 'batch')
     result = await batch(
       s,

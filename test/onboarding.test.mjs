@@ -242,3 +242,18 @@ test('upgrade is explicit and preserves previous skill outside the active direct
     deviceNo(mac),
   )
 })
+
+test('one checked photo file can carry an assignment, unresolved and duplicate photos block pairing', async () => {
+  mock()
+  devices = [{ id: 1, deviceNo: mac }]
+  bindings = []
+  const row = { ...first, studentNo: '0012', classId: 7 }
+  const preview = async (rows) => {
+    await writeFile(file, JSON.stringify(rows))
+    return plan(s, profile, 'pair', null, { file })
+  }
+  assert.equal((await preview([row])).selection.pending[0].studentId, 23)
+  await assert.rejects(preview([{ ...row, verified: false }]), /复核/)
+  await assert.rejects(preview([row, row]), /重复/)
+  await assert.rejects(preview([row, { ...second }]), /学号/)
+})
