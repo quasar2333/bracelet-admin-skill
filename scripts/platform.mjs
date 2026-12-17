@@ -61,7 +61,7 @@ export class PlatformError extends Error {
 export async function call(
   s,
   route,
-  { method = 'GET', query = {}, body, binary = false } = {},
+  { method = 'GET', query = {}, body, binary = false, json } = {},
 ) {
   if (!/^\/[a-zA-Z0-9/_-]+$/.test(route)) throw new Error('无效的业务路径。')
   const url = new URL('/api' + route, s.origin)
@@ -70,10 +70,13 @@ export async function call(
   try {
     res = await fetch(url, {
       method,
-      body,
+      body: json === undefined ? body : JSON.stringify(json),
       redirect: 'error',
       signal: AbortSignal.timeout(90000),
-      headers: { Authorization: 'Bearer ' + s.token },
+      headers: {
+        Authorization: 'Bearer ' + s.token,
+        ...(json === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
     })
   } catch {
     throw new PlatformError(
@@ -195,6 +198,8 @@ export function guide(profile) {
       ),
     )
     .map((p) => p.title)
+  if (can('biz:deviceInfo:import') && can('biz:deviceInfo:list'))
+    examples.push('把这些设备信息照片导入平台，引导我核对学生绑定和真实上报。')
   if (imports.length)
     examples.push(
       '下载“' + imports[0] + '”的导入模板，再帮我把填好的 Excel 导入。',

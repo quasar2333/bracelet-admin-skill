@@ -7,13 +7,14 @@ import {
   rm,
   stat,
 } from 'node:fs/promises'
+import { compareVersions } from './updates.mjs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
 const source = fileURLToPath(new URL('../', import.meta.url))
-export async function install(host, directory) {
+export async function install(host, directory, upgrade = false) {
   const hosts = {
     workbuddy: '.workbuddy',
     codex: '.codex',
@@ -26,6 +27,7 @@ export async function install(host, directory) {
     ? path.resolve(directory)
     : path.join(homedir(), hosts[host], 'skills')
   const destination = path.join(parent, 'bracelet-admin-skill')
+  let backup
   await mkdir(parent, { recursive: true })
   try {
     await stat(destination)
@@ -40,11 +42,32 @@ export async function install(host, directory) {
       current.version === incoming.version &&
       (await stat(path.join(destination, 'SKILL.md'))) &&
       (await stat(
+        path.join(destination, 'node_modules/fflate/package.json'),
+      )) &&
+      (await stat(
         path.join(destination, 'node_modules/playwright-core/index.js'),
       ))
     )
       return { state: 'installed', destination, version: current.version }
-    throw new Error('安装目录已存在，请先将旧技能目录改名备份，再重新安装。')
+    if (
+      !upgrade ||
+      current.name !== incoming.name ||
+      compareVersions(incoming.version, current.version) <= 0
+    )
+      throw new Error(
+        '安装目录已存在。升级旧版本请显式加 --upgrade，原目录会备份。',
+      )
+    try {
+      await stat(path.join(destination, '.git'))
+      throw new Error('目标属于 Git 源码目录，请使用 Git 管理版本。')
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+    backup = path.join(
+      parent,
+      '..',
+      'bracelet-backup-' + current.version + '-' + Date.now(),
+    )
   } catch (e) {
     if (e.code !== 'ENOENT') throw e
   }
@@ -70,8 +93,22 @@ export async function install(host, directory) {
       recursive: true,
       dereference: true,
     })
-    await rename(stage, destination)
-    return { state: 'installed', destination }
+    const fflate = path.resolve(
+      path.dirname(createRequire(import.meta.url).resolve('fflate')),
+      '..',
+    )
+    await cp(fflate, path.join(stage, 'node_modules/fflate'), {
+      recursive: true,
+      dereference: true,
+    })
+    if (backup) await rename(destination, backup)
+    try {
+      await rename(stage, destination)
+    } catch (error) {
+      if (backup) await rename(backup, destination)
+      throw error
+    }
+    return { state: 'installed', destination, backup }
   } finally {
     await rm(stage, { recursive: true, force: true })
   }

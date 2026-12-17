@@ -8,6 +8,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
+import { onboarding, submitDevices, submitPair } from './onboarding.mjs'
 import { call, requirePage, root } from './platform.mjs'
 
 export const imports = {
@@ -209,6 +210,15 @@ async function boundWatches(s, profile, ids, classId) {
   }
 }
 async function verifyPlan(s, profile, p) {
+  if (['enroll', 'pair'].includes(p.type)) {
+    const fresh = await onboarding(s, profile, p.type, p.file)
+    if (
+      JSON.stringify(fresh) !== JSON.stringify(p.selection) ||
+      !fresh.pending.length
+    )
+      throw new Error('清单或平台状态已改变，请重新预览。')
+    return fresh
+  }
   if (p.type === 'import') {
     const key = importPage(profile, p.kind, p.batch, p.overwrite)
     const file = await workbook(p.file)
@@ -230,7 +240,18 @@ async function verifyPlan(s, profile, p) {
 }
 export async function plan(s, profile, type, kind, flags) {
   let op
-  if (type === 'sync') {
+  if (['enroll', 'pair'].includes(type)) {
+    if (!flags.file) throw new Error('请指定 --file。')
+    const file = path.resolve(flags.file)
+    const selection = await onboarding(s, profile, type, file)
+    if (!selection.pending.length)
+      return {
+        state: 'nothing_pending',
+        account: profile.username,
+        ...selection,
+      }
+    op = { type, file, selection }
+  } else if (type === 'sync') {
     const classId = flags['class-id']
     if ([flags.fixed, flags.students, classId].filter(Boolean).length !== 1)
       throw new Error('请选择一种范围：--fixed、--students 或 --class-id。')
@@ -279,11 +300,15 @@ export async function plan(s, profile, type, kind, flags) {
     account: profile.username,
     ...op,
     note:
-      type === 'import'
-        ? '已检查扩展名、文件头和指纹；工作簿内容及行级匹配由平台在导入时校验。'
-        : flags.fixed
-          ? '平台按固定网关确定覆盖范围，将创建一个批次。'
-          : '将逐个按平台学生 ID 下发校时。',
+      type === 'enroll'
+        ? '仅建档，跳过已有、冲突和未核实照片。未绑定、未下发，也未验证上报。'
+        : type === 'pair'
+          ? '仅新增绑定，不替换已有绑定。需要另查采集与上报。'
+          : type === 'import'
+            ? '已检查扩展名、文件头和指纹；工作簿内容及行级匹配由平台在导入时校验。'
+            : flags.fixed
+              ? '平台按固定网关确定覆盖范围，将创建一个批次。'
+              : '将逐个按平台学生 ID 下发校时。',
   }
 }
 function commandReply(data) {
@@ -328,13 +353,17 @@ export async function apply(s, profile, id) {
     throw e
   }
   const targets =
-    p.type === 'sync' && p.scope === 'students'
-      ? p.students
-      : [p.scope || p.kind]
+    p.type === 'pair'
+      ? checked.pending
+      : p.type === 'enroll'
+        ? ['devices']
+        : p.type === 'sync' && p.scope === 'students'
+          ? p.students
+          : [p.scope || p.kind]
   const result = {
     id,
     state: 'running',
-    total: targets.length,
+    total: p.type === 'enroll' ? checked.pending.length : targets.length,
     completed: [],
     current: null,
   }
@@ -343,7 +372,22 @@ export async function apply(s, profile, id) {
     await saveReceipt(f.receipt, result)
     let data
     try {
-      if (p.type === 'import') {
+      if (p.type === 'enroll') {
+        result.reconciliation = await submitDevices(s, profile, checked.pending)
+        result.completed = result.reconciliation.found.map((target) => ({
+          target,
+        }))
+        if (
+          !result.reconciliation.accepted ||
+          result.reconciliation.missing.length
+        )
+          throw new Error(
+            '平台未明确成功或回读不完整，按核对清单确认，禁止整批重发。',
+          )
+        continue
+      } else if (p.type === 'pair') {
+        data = await submitPair(s, profile, target)
+      } else if (p.type === 'import') {
         const form = new FormData()
         form.append('file', new Blob([checked.bytes]), path.basename(p.file))
         const query = ['fitness', 'health'].includes(p.kind)

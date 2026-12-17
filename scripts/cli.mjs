@@ -11,10 +11,24 @@ import {
 } from './platform.mjs'
 import { apply, batch, plan, query, receipt, template } from './operations.mjs'
 import { login, runPage } from './browser.mjs'
+import { checkUpdate } from './updates.mjs'
+import { photos, deviceWorkbook } from './photos.mjs'
+import { followUp } from './onboarding.mjs'
 import { install } from './install.mjs'
 
 const commands = {
-  install: { dir: 'string' },
+  install: { dir: 'string', upgrade: 'boolean' },
+  'check-update': {},
+  photos: {
+    image: 'many',
+    dir: 'string',
+    file: 'string',
+    out: 'string',
+    xlsx: 'string',
+  },
+  enroll: { file: 'string' },
+  pair: { file: 'string' },
+  verify: { file: 'string', out: 'string' },
   login: { url: 'string' },
   status: {},
   guide: {},
@@ -36,7 +50,7 @@ const commands = {
   report: { out: 'string' },
 }
 const help =
-  'bracelet-admin install [workbuddy|codex|claude|agents] | status | login [--url URL] | guide | catalog [页面键] | query 类型 | sync --fixed / --students ID,ID / --class-id ID | import 类型 --file 文件 | template 类型 --out 文件 | apply 预览号 | receipt 预览号 | batch 批次号 | report --out 文件 | page 页面键 | logout。详细参数见 references/commands.md。'
+  'bracelet-admin check-update | install [workbuddy|codex|claude|agents] [--upgrade] | photos --image 照片 或 --file 清单 | enroll/pair/verify --file 清单 | status | login [--url URL] | guide | catalog [页面键] | query 类型 | sync --fixed / --students ID,ID / --class-id ID | import 类型 --file 文件 | template 类型 --out 文件 | apply 预览号 | receipt 预览号 | batch 批次号 | report --out 文件 | page 页面键 | logout。详细参数见 references/commands.md。'
 
 async function saveOutput(file, data) {
   if (!file) throw new Error('请指定 --out 新文件。')
@@ -51,6 +65,10 @@ function pageOf(profile, key) {
 }
 async function main(args) {
   const [cmd, ...rest] = args
+  const update = await checkUpdate()
+  if (cmd === 'check-update' && !rest.length) return update
+  if (['update_available', 'unavailable'].includes(update.state))
+    console.error(JSON.stringify({ update }))
   if (!cmd || ['help', '-h', '--help'].includes(cmd)) return { help }
   if (!Object.hasOwn(commands, cmd)) throw new Error(help)
   const options = Object.fromEntries(
@@ -82,7 +100,27 @@ async function main(args) {
   )
     throw new Error(help)
   const [arg] = positionals
-  if (cmd === 'install') return install(arg || 'workbuddy', flags.dir)
+  if (cmd === 'install')
+    return install(arg || 'workbuddy', flags.dir, flags.upgrade)
+  if (cmd === 'photos') {
+    const { rows, report } = await photos(flags)
+    const output = { ...report }
+    if (flags.out)
+      output.file = (
+        await saveOutput(flags.out, JSON.stringify(rows, null, 2))
+      ).saved
+    else if (!flags.file) output.candidates = rows
+    if (flags.xlsx) {
+      if (!/\.xlsx$/i.test(flags.xlsx)) throw new Error('请选择 .xlsx 新文件。')
+      output.workbook = (
+        await saveOutput(
+          flags.xlsx,
+          deviceWorkbook(report.ready.map((r) => r.deviceNo)),
+        )
+      ).saved
+    }
+    return output
+  }
   const s = await session()
   if (cmd === 'login')
     return login(flags.url || process.env.BRACELET_PLATFORM_URL || s?.origin)
@@ -131,7 +169,7 @@ async function main(args) {
           common: ['home', 'profile'],
           more: '功能目录见 references/catalog.md；报告权限由平台单独核验。',
         }
-  if (cmd === 'sync' || cmd === 'import')
+  if (['sync', 'import', 'enroll', 'pair'].includes(cmd))
     return plan(s, profile, cmd, arg, flags)
   if (cmd === 'apply') return apply(s, profile, arg)
   if (cmd === 'receipt') return receipt(s, arg)
@@ -150,6 +188,7 @@ async function main(args) {
     )
   }
   let result
+  if (cmd === 'verify') result = await followUp(s, profile, flags.file)
   if (cmd === 'batch')
     result = await batch(
       s,

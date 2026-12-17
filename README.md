@@ -1,10 +1,10 @@
 # 手环平台管理员 Skill
 
-把手环校时、查批次、导入 Excel 和普通管理员的日常工作交给 WorkBuddy。首次在平台原有登录页验证身份，登录完成会介绍这个账号能做的事。
+把手环照片批量建档、学生绑定、上报核对、手环校时、查批次、导入 Excel 和普通管理员的日常工作交给 WorkBuddy。首次在平台原有登录页验证身份，登录完成会介绍这个账号能做的事。
 
 ## 给 WorkBuddy 发一句话
 
-> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.0.0 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
+> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.1.0 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
 
 需要 Node.js 20 或更新版本，以及 Chrome、Edge 或 Playwright Chromium。没有已知平台入口时，首次使用在本机窗口粘贴平时登录的网址。有了入口，使用者只需在平台页面输入自己的账号、密码及平台要求的验证码。登录有效期间，后面的任务直接使用本机会话。
 
@@ -13,17 +13,17 @@
 **用 npx 安装到 WorkBuddy**。在终端运行下列一行，安装器写入当前用户的 `.workbuddy/skills/bracelet-admin-skill`。
 
 ```sh
-npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.0.0 bracelet-admin install workbuddy
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.1.0 bracelet-admin install workbuddy
 ```
 
 **用 npm 安装命令行**。包来源为 GitHub 的固定版本，npm 负责安装。安装后可以直接使用 `bracelet-admin`，也可以把技能安装到 Codex、Claude 或兼容 Agent Skills 的目录。
 
 ```sh
-npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.0.0
+npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.1.0
 bracelet-admin install workbuddy
 ```
 
-**用 Git 或 ZIP 安装**。从 [v1.0.0 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.0.0) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
+**用 Git 或 ZIP 安装**。从 [v1.1.0 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.1.0) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
 
 ```sh
 npm ci --ignore-scripts
@@ -32,7 +32,22 @@ node scripts/cli.mjs install workbuddy
 
 其他宿主将末尾的 `workbuddy` 换成 `codex`、`claude` 或 `agents`。自定义目录使用 `install workbuddy --dir 技能父目录`。若当前对话未发现新技能，在已安装技能列表中启用或开一个新对话。Windows、macOS 和 Linux 的命令相同。WorkBuddy 的技能管理也支持本地导入。[腾讯云技能说明](https://cloud.tencent.com/document/product/1831/134432)
 
+## 检查和安装更新
+
+每条命令启动时向本仓库的 GitHub Releases 最新正式版地址发一个 HEAD 请求，只读版本标签，不传平台网址、会话、照片或设备信息。用 `node scripts/cli.mjs check-update` 可直接看结果。有新版本或暂时无法检查时提示，检查超时后原功能继续运行。检查不会自动安装。
+
+旧版需要先升级一次才有自动检查。确认升级时运行下列命令，原版本会备份到技能父目录的上一级，登录和回执保留。以后将标签替换成已核对的新版本。不要对 Git 源码目录使用安装器。
+
+```sh
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.1.0 bracelet-admin install workbuddy --upgrade
+```
+
 ## 可以直接怎么说
+
+- “按这些设备信息照片接入手环。先查重，再引导我填班级和学号，最后查哪些手环真的有数据。”
+- “检查这个手环技能有没有新版本。”
+
+详见[照片接入流程](references/photos.md)。照片可以用来建档。运动数据仍需现场兼容的采集服务。技能不向网关下发新设备扫描，不刷手环，也不会仅凭设备型号声称能锁屏。
 
 - “给三年级二班已经绑定手环的学生校时。先让我看人数，执行后告诉我哪些还没成功。”
 - “查固定网关最近一次校时批次的进度，列出失败任务。”
