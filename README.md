@@ -4,7 +4,7 @@
 
 ## 给 WorkBuddy 发一句话
 
-> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.2.0 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
+> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.2.1 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
 
 需要 Node.js 20 或更新版本，以及 Chrome、Edge 或 Playwright Chromium。没有已知平台入口时，首次使用在本机窗口粘贴平时登录的网址。有了入口，使用者只需在平台页面输入自己的账号、密码及平台要求的验证码。登录有效期间，后面的任务直接使用本机会话。
 
@@ -13,17 +13,17 @@
 **用 npx 安装到 WorkBuddy**。在终端运行下列一行，安装器写入当前用户的 `.workbuddy/skills/bracelet-admin-skill`。
 
 ```sh
-npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.2.0 bracelet-admin install workbuddy
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.2.1 bracelet-admin install workbuddy
 ```
 
 **用 npm 安装命令行**。包来源为 GitHub 的固定版本，npm 负责安装。安装后可以直接使用 `bracelet-admin`，也可以把技能安装到 Codex、Claude 或兼容 Agent Skills 的目录。
 
 ```sh
-npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.2.0
+npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.2.1
 bracelet-admin install workbuddy
 ```
 
-**用 Git 或 ZIP 安装**。从 [v1.2.0 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.2.0) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
+**用 Git 或 ZIP 安装**。从 [v1.2.1 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.2.1) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
 
 ```sh
 npm ci --ignore-scripts
@@ -34,12 +34,12 @@ node scripts/cli.mjs install workbuddy
 
 ## 检查和安装更新
 
-每条命令启动时向本仓库的 GitHub Releases 最新正式版地址发一个 HEAD 请求，只读版本标签，不传平台网址、会话、照片或设备信息。用 `node scripts/cli.mjs check-update` 可直接看结果。有新版本或暂时无法检查时提示，检查超时后原功能继续运行。检查不会自动安装。
+每条命令启动时向本仓库的 GitHub Releases 最新正式版地址发一个带当前时间戳的 HEAD 请求，减少旧缓存影响，只读版本标签，不传平台网址、会话、照片或设备信息。用 `node scripts/cli.mjs check-update` 可直接看结果。有新版本或暂时无法检查时提示，检查超时后原功能继续运行。检查不会自动安装。
 
 旧版需要先升级一次才有自动检查。确认升级时运行下列命令，原版本会备份到技能父目录的上一级，登录和回执保留。以后将标签替换成已核对的新版本。不要对 Git 源码目录使用安装器。
 
 ```sh
-npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.2.0 bracelet-admin install workbuddy --upgrade
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.2.1 bracelet-admin install workbuddy --upgrade
 ```
 
 ## 可以直接怎么说

@@ -21,7 +21,9 @@ export function compareVersions(a, b) {
 export async function checkUpdate(request = fetch) {
   const url = releases + 'latest'
   try {
-    const response = await request(url, {
+    // Some intermediaries replay an older release redirect even with no-store.
+    // Send only the request timestamp, never a device, host, or account identifier.
+    const response = await request(url + '?check=' + Date.now(), {
       method: 'HEAD',
       redirect: 'manual',
       signal: AbortSignal.timeout(3500),

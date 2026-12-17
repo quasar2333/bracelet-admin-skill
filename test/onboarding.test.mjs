@@ -72,12 +72,17 @@ test('release check is anonymous, numeric, and tolerates errors without followin
     ['1.0.1-a', 'unavailable'],
   ]) {
     const r = await checkUpdate(async (url, init) => {
+      assert.equal(
+        url.split('?')[0],
+        'https://github.com/quasar2333/bracelet-admin-skill/releases/latest',
+      )
+      assert.match(new URL(url).search, /^\?check=\d+$/)
       assert.equal(init.method, 'HEAD')
       assert.equal(init.headers, undefined)
       assert.equal(init.redirect, 'manual')
       return new Response(null, {
         status: 302,
-        headers: { location: url.replace('latest', 'tag/v' + v) },
+        headers: { location: url.split('?')[0].replace('latest', 'tag/v' + v) },
       })
     })
     assert.equal(r.state, state)
