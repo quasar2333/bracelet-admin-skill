@@ -334,6 +334,8 @@ function commandReply(data) {
 export async function apply(s, profile, id) {
   const f = files(id)
   const p = JSON.parse(await readFile(f.plan))
+  if (profile.onboardingAdmin && !['enroll', 'pair'].includes(p.type))
+    throw new Error('最高管理员仅可执行手环建档和绑定预览。')
   if (p.origin !== s.origin || p.userId !== profile.userId)
     throw new Error('预览属于其他平台或账号。')
   try {

@@ -134,19 +134,65 @@ function routeMap(rows, prefix = '', found = new Map()) {
   }
   return found
 }
+// A confirmed platform administrator can use the onboarding workflow.
+// Never turn a username, a menu item or an isolated wildcard into authorization.
+const onboardingPermissions = new Set([
+  'biz:deviceInfo:list',
+  'biz:deviceInfo:import',
+  'biz:studentInfo:list',
+  'biz:classInfo:list',
+  'biz:studentDeviceBind:list',
+  'biz:studentDeviceBind:add',
+  'biz:deviceReport:list',
+  'biz:deviceReport:add',
+])
+export function checkCommand(profile, command, kind) {
+  if (!profile.onboardingAdmin) return
+  if (
+    [
+      'status',
+      'guide',
+      'catalog',
+      'enroll',
+      'pair',
+      'verify',
+      'apply',
+      'receipt',
+      'gateway',
+    ].includes(command)
+  )
+    return
+  if (
+    command === 'query' &&
+    ['students', 'classes', 'devices', 'bindings'].includes(kind)
+  )
+    return
+  throw new PlatformError(
+    'role',
+    '最高管理员在此技能中仅开放手环接入、采集和核对功能。',
+  )
+}
 export async function access(s) {
   const info = await call(s, '/getInfo')
+  const roles = info.roles ?? []
+  const wildcard =
+    Array.isArray(info.permissions) && info.permissions.includes('*:*:*')
+  const adminRole = Array.isArray(roles) && roles.includes('admin')
+  const onboardingAdmin = info?.user?.admin === true && adminRole && wildcard
+  const ordinary =
+    info?.user?.admin === false &&
+    !adminRole &&
+    !wildcard &&
+    String(info.user.userId) !== '1'
   if (
-    info?.user?.admin !== false ||
-    !info.user.userId ||
-    String(info.user.userId) === '1' ||
     !Array.isArray(info.permissions) ||
-    info.permissions.includes('*:*:*') ||
-    info.roles?.includes('admin')
+    !Array.isArray(roles) ||
+    !/^[1-9]\d*$/.test(String(info?.user?.userId)) ||
+    (!ordinary && !onboardingAdmin)
   ) {
     throw new PlatformError(
       'role',
-      '请使用普通管理或业务账号。此工具要求平台能确认账号的普通权限。',
+      '平台未确认普通账号或最高管理员身份，已停止。',
     )
   }
   if (s.userId && String(info.user.userId) !== s.userId)
@@ -154,9 +200,20 @@ export async function access(s) {
   const routes = await call(s, '/getRouters')
   if (!Array.isArray(routes.data)) throw new Error('未取得平台菜单。')
   const available = routeMap(routes.data)
-  const permits = new Set(info.permissions)
+  const permits = onboardingAdmin
+    ? onboardingPermissions
+    : new Set(info.permissions)
   const menu = pages
-    .filter((page) => available.has(page.component))
+    .filter(
+      (page) =>
+        available.has(page.component) &&
+        (!onboardingAdmin ||
+          Object.keys(page.actions).some(
+            (key) =>
+              key.startsWith(page.key.replace('/', ':') + ':') &&
+              permits.has(key),
+          )),
+    )
     .map((page) => ({
       key: page.key,
       title: page.title,
@@ -169,6 +226,7 @@ export async function access(s) {
   return {
     userId: String(info.user.userId),
     username: info.user.userName,
+    onboardingAdmin,
     menu,
   }
 }
@@ -179,6 +237,19 @@ export function requirePage(profile, key, permission) {
   return page
 }
 export function guide(profile) {
+  if (profile.onboardingAdmin)
+    return {
+      account: profile.username,
+      mode: 'onboarding_admin',
+      pages: profile.menu.map((p) => p.title),
+      permissions: profile.menu.flatMap((p) => Object.keys(p.actions)),
+      examples: [
+        '按照片查重建档，再按班级和学号绑定。',
+        '查这批手环的真实报告和学生趋势。',
+        '用已配置的 Mac 网关预检这批手环。',
+      ],
+      note: '蓝牙采集需要本机已安装、已登记的适配器。锁屏取决于设备固件。',
+    }
   const groups = Object.groupBy
     ? Object.groupBy(profile.menu, (p) => p.group)
     : profile.menu.reduce((all, p) => {

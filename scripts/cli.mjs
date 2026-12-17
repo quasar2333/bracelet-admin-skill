@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import {
   access,
+  checkCommand,
   call,
   forget,
   guide,
@@ -14,6 +15,7 @@ import { login, runPage } from './browser.mjs'
 import { checkUpdate } from './updates.mjs'
 import { photos, deviceWorkbook } from './photos.mjs'
 import { followUp } from './onboarding.mjs'
+import { gateway } from './gateway.mjs'
 import { install } from './install.mjs'
 
 const commands = {
@@ -29,6 +31,18 @@ const commands = {
   enroll: { file: 'string' },
   pair: { file: 'string' },
   verify: { file: 'string', out: 'string', trend: 'boolean' },
+  gateway: {
+    file: 'string',
+    rounds: 'string',
+    interval: 'string',
+    pulse: 'boolean',
+    history: 'boolean',
+    run: 'boolean',
+    plan: 'string',
+    status: 'boolean',
+    stop: 'boolean',
+    link: 'string',
+  },
   login: { url: 'string' },
   status: {},
   guide: {},
@@ -50,7 +64,7 @@ const commands = {
   report: { out: 'string' },
 }
 const help =
-  'bracelet-admin check-update | install [workbuddy|codex|claude|agents] [--upgrade] | photos --image 照片 或 --file 清单 | enroll/pair/verify --file 清单 | status | login [--url URL] | guide | catalog [页面键] | query 类型 | sync --fixed / --students ID,ID / --class-id ID | import 类型 --file 文件 | template 类型 --out 文件 | apply 预览号 | receipt 预览号 | batch 批次号 | report --out 文件 | page 页面键 | logout。详细参数见 references/commands.md。'
+  'bracelet-admin check-update | install [workbuddy|codex|claude|agents] [--upgrade] | photos --image 照片 或 --file 清单 | enroll/pair/verify --file 清单 | gateway --file 清单 或 --status 或 --stop | status | login [--url URL] | guide | catalog [页面键] | query 类型 | sync --fixed / --students ID,ID / --class-id ID | import 类型 --file 文件 | template 类型 --out 文件 | apply 预览号 | receipt 预览号 | batch 批次号 | report --out 文件 | page 页面键 | logout。详细参数见 references/commands.md。'
 
 async function saveOutput(file, data) {
   if (!file) throw new Error('请指定 --out 新文件。')
@@ -121,6 +135,8 @@ async function main(args) {
     }
     return output
   }
+  if (cmd === 'gateway' && (flags.stop || flags.status || flags.link))
+    return gateway(flags)
   const s = await session()
   if (cmd === 'login')
     return login(flags.url || process.env.BRACELET_PLATFORM_URL || s?.origin)
@@ -154,11 +170,14 @@ async function main(args) {
       }
     throw e
   }
+  checkCommand(profile, cmd, arg)
+  if (cmd === 'gateway') return gateway(flags, profile)
   if (cmd === 'status')
     return {
       state: 'ready',
       account: profile.username,
       menuCount: profile.menu.length,
+      mode: profile.onboardingAdmin ? 'onboarding_admin' : 'ordinary',
     }
   if (cmd === 'guide') return guide(profile)
   if (cmd === 'catalog')
@@ -166,7 +185,7 @@ async function main(args) {
       ? pageOf(profile, arg)
       : {
           pages: profile.menu,
-          common: ['home', 'profile'],
+          common: profile.onboardingAdmin ? [] : ['home', 'profile'],
           more: '功能目录见 references/catalog.md；报告权限由平台单独核验。',
         }
   if (['sync', 'import', 'enroll', 'pair'].includes(cmd))
@@ -220,7 +239,7 @@ async function main(args) {
 }
 try {
   const result = await main(process.argv.slice(2))
-  console.log(JSON.stringify(result, null, 2))
+  if (result !== undefined) console.log(JSON.stringify(result, null, 2))
   if (result?.state === 'stopped') process.exitCode = 2
 } catch (e) {
   console.error(JSON.stringify({ state: 'error', message: e.message }))

@@ -4,6 +4,8 @@
 
 用 `check-update` 查 GitHub 正式发布版。每次命令自动检查，异常或新版提示写到标准错误，业务结果仍用标准输出。照片、绑定、真实上报核对命令见[照片接入流程](photos.md)。
 
+最高管理员模式 onboarding_admin 支持照片流程、接入所需的 classes、students、devices、bindings 查询，以及本机 gateway 适配器。其余通用业务命令适用于有对应权限的普通账号。使用 `gateway --status` 和 `gateway --stop` 管理已登记的本机批次，参数和回执见[Mac 网关](photos.md#mac-网关)。
+
 ## 账号和目录
 
 | 命令 | 作用 |
@@ -11,7 +13,7 @@
 | `status` | 无配置返回 unconfigured；过期为 expired；就绪为 ready；网络故障单独报错 |
 | `login [--url 平台登录页]` | 在独立浏览器窗口登录，也可通过本机环境变量 BRACELET_PLATFORM_URL 提供入口 |
 | `guide` | 列出当前账号的分组、能导入的表格和示例问法 |
-| `catalog [页面键]` | 返回普通管理员功能与账号菜单及权限的交集 |
+| `catalog [页面键]` | 返回当前模式支持的菜单与操作权限 |
 | `logout` | 退出并移除本地会话 |
 
 登录窗口需在使用者的桌面启动。登录页处理验证码和密码加密。每次操作会重新读取服务器身份和权限。Windows 会话文件保存在当前用户的 LocalAppData 下，其他系统在 XDG_CONFIG_HOME 或用户的 .config 下，子目录均为 bracelet-admin-skill。可用 BRACELET_CONFIG_DIR 选择私有目录。切勿上传该目录，操作回执保存在其中的 operations 子目录。
