@@ -269,6 +269,7 @@ try {
   const result = await main(process.argv.slice(2))
   if (result !== undefined) console.log(JSON.stringify(result, null, 2))
   if (result?.state === 'stopped') process.exitCode = 2
+  if (result?.state === 'bench_failed') process.exitCode = 1
 } catch (e) {
   console.error(JSON.stringify({ state: 'error', message: e.message }))
   process.exitCode = 1

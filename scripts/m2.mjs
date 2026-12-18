@@ -303,6 +303,16 @@ async function bench(flags, runtime) {
         },
       ),
     )
+  } catch (error) {
+    if (!error.ble) throw error
+    return {
+      ...device,
+      state: 'bench_failed',
+      code: error.ble.code,
+      stage: error.ble.stage,
+      released: error.ble.released === true ? true : null,
+      note: '本地试读未完成，未上传。先核对连接，不自动重试。',
+    }
   } finally {
     await unlink(active)
   }

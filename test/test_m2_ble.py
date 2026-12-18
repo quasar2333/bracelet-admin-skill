@@ -189,3 +189,21 @@ class WindowsScanTest(unittest.IsolatedAsyncioTestCase):
         batch.event(event)
         self.assertIn(KEY,batch.result()[0])
         self.assertEqual(batch.result()[1]['reasons'],['manufacturer_address_service'])
+
+
+class LocalFailureTest(unittest.IsolatedAsyncioTestCase):
+    async def test_clock_timeout_only_claims_release_after_checked_disconnect(self):
+        async def timeout(*args, **kwargs):
+            raise TimeoutError('no reply')
+        c = Client()
+        c.write_gatt_char = timeout
+        with self.assertRaises(TimeoutError) as err:
+            await m.read(c, KEY, lambda: NOW)
+        self.assertEqual(err.exception.stage, 'clock')
+        self.assertIs(err.exception.released, True)
+        self.assertFalse(c.is_connected)
+        c.disconnect = timeout
+        with self.assertRaisesRegex(ValueError,'disconnect') as err:
+            await m.read(c, KEY, lambda: NOW)
+        self.assertEqual(err.exception.stage,'disconnect')
+        self.assertIsNone(getattr(err.exception,'released',None))

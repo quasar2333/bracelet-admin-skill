@@ -290,26 +290,44 @@ async def read(client, key, now=lambda: datetime.now(timezone.utc), *, firmware=
                 if reply[:1] == payload[:1]:
                     return reply
 
+    stage = 'connect'
+    failure = None
     try:
         await asyncio.wait_for(client.connect(), 22)
+        stage = 'services'
         svc = one(client.services, SERVICE)
         tx = one(svc.characteristics, WRITE)
         rx = one(svc.characteristics, NOTIFY)
         require('write' in tx.properties and 'notify' in rx.properties, 'gatt')
+        stage = 'subscribe'
         await asyncio.wait_for(client.start_notify(rx, receive), 7)
+        stage = 'clock'
         auth = await exchange(clock_packet(now()))
+        stage = 'identity'
         verify(auth, key, firmware)
+        stage = 'battery'
         battery = await exchange(bytes([0xA0]) + bytes(19))
+        stage = 'steps'
         steps = await exchange(bytes([0xD8]) + bytes(19))
+        stage = 'sample'
         data = sample(battery, steps)
         data.update(observed=now().isoformat(), id=key, firmware=firmware)
+        stage = 'unsubscribe'
         await asyncio.wait_for(client.stop_notify(rx), 6)
+    except Exception as exc:
+        failure = exc
+        failure.stage = stage
+        raise
     finally:
         try:
             await asyncio.wait_for(client.disconnect(), 10)
             require(not client.is_connected, 'disconnect')
         except Exception as exc:
-            raise ValueError('disconnect') from exc
+            error = ValueError('disconnect')
+            error.stage = 'disconnect'
+            raise error from exc
+        if failure is not None:
+            failure.released = True
     return dict(data, released=True)
 
 
@@ -329,7 +347,11 @@ async def main():
         return
     ids = targets(job['ids'])
     require(job['mode'] in ('nearby', 'collect'), 'mode')
-    hits, diagnostic, types = await asyncio.wait_for(observe(ids), 28)
+    try:
+        hits, diagnostic, types = await asyncio.wait_for(observe(ids), 28)
+    except Exception as exc:
+        exc.stage = 'scan'
+        raise
     emit({'seen': [k for k in ids if k in hits], 'diagnostic':diagnostic})
     if job['mode'] != 'collect':
         return
@@ -352,5 +374,7 @@ if __name__ == '__main__':
         asyncio.run(main())
     except Exception as error:
         reason = str(error) if isinstance(error, ValueError) else type(error).__name__
-        emit({'error': reason if re.fullmatch('[a-zA-Z_]{1,40}', reason) else 'bluetooth'})
+        emit({'error': reason if re.fullmatch('[a-zA-Z_]{1,40}', reason) else 'bluetooth',
+              'stage':getattr(error, 'stage', 'startup'),
+              'released':getattr(error, 'released', None)})
         sys.exit(1)

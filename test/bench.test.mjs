@@ -75,6 +75,19 @@ test('bench requires an explicit watch and clock confirmation, never issues plat
   seen = [second]
   released = false
   await assert.rejects(localM2(run, runtime), /断开/)
+  for (const proof of [true, null]) {
+    const fail = () => {
+      const error = Error('attached status only')
+      error.ble = { stage: 'connect', code: 'TimeoutError', released: proof }
+      throw error
+    }
+    const failed = await localM2(run, fail)
+    assert.equal(failed.state, 'bench_failed')
+    assert.equal(failed.released, proof)
+    assert.equal(failed.uploaded, false)
+    assert.equal(failed.stage, 'connect')
+    assert.equal(failed.steps, undefined)
+  }
   assert.equal(network.mock.callCount(), 0)
   assert.deepEqual(await readdir(path.join(root, 'm2-windows')), [])
 })

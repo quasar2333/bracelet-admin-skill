@@ -188,10 +188,17 @@ async function exchange(dir, job, callback) {
       ])
       if (row.done) throw Error('蓝牙进程提前退出，检查系统兼容性和蓝牙权限。')
       const msg = JSON.parse(row.value)
-      if (msg.error)
-        throw Error(
-          '本机蓝牙停止，代码 ' + msg.error + '。未确认本只上报，请核对回执。',
+      if (msg.error) {
+        const error = Error(
+          '本机蓝牙停止，阶段 ' + msg.stage + '，代码 ' + msg.error + '。',
         )
+        error.ble = {
+          code: msg.error,
+          stage: msg.stage,
+          released: msg.released === true ? true : null,
+        }
+        throw error
+      }
       return msg
     } finally {
       clearTimeout(alarm)
