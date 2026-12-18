@@ -1,0 +1,80 @@
+import unittest
+from datetime import datetime, timezone
+from types import SimpleNamespace as Obj
+from scripts import m2_ble as m
+
+KEY = '020000000001'
+NOW = datetime(2026, 11, 10, 3, 33, 22, tzinfo=timezone.utc)
+AUTH = bytes.fromhex('A10000011D2A0163010000000100000000020000')
+BATT = bytes.fromhex('A000000004015100') + bytes(12)
+STEP = bytes.fromhex('D80034120000') + bytes(14)
+
+
+class Client:
+    def __init__(self):
+        self.services = [Obj(uuid=m.SERVICE, characteristics=[
+            Obj(uuid=m.NOTIFY, properties=['notify']), Obj(uuid=m.WRITE, properties=['write'])])]
+        self.sent = []
+        self.is_connected = False
+        self.replies = [AUTH, BATT, STEP]
+
+    async def connect(self):
+        self.is_connected = True
+
+    async def start_notify(self, char, callback):
+        self.callback = callback
+
+    async def stop_notify(self, char):
+        pass
+
+    async def write_gatt_char(self, tx, payload, response):
+        assert response and len(payload) == 20
+        self.sent.append(payload[0])
+        self.callback(tx, bytes(20))
+        self.callback(tx, self.replies.pop(0))
+
+    async def disconnect(self):
+        self.is_connected = False
+
+
+class WindowsTest(unittest.IsolatedAsyncioTestCase):
+    def test_select(self):
+        other = Obj(local_name='M2', manufacturer_data={0xF8F8: bytes(6)})
+        ad = Obj(local_name='M2', manufacturer_data={0xF8F8: bytes.fromhex(KEY)[::-1]})
+        self.assertEqual(m.select({1: ('a', ad), 2: ('b', other)}, [KEY]), {KEY:'a'})
+        with self.assertRaises(ValueError):
+            m.select({1: ('a', ad), 2: ('b', ad)}, [KEY])
+        with self.assertRaises(ValueError):
+            m.targets([KEY,KEY])
+
+    def test_data(self):
+        self.assertEqual(m.clock_packet(NOW).hex(), 'a100000007ea0b0a0b2116000120000000000000')
+        for b,s in [(bytes(20), STEP), (BATT, b'\xd8\x01'+bytes(18)),(BATT, b'\xd8\0'+b'\xff'*18)]:
+            with self.assertRaises(ValueError):
+                m.sample(b, s)
+
+    async def test_read(self):
+        client=Client()
+        row=await m.read(client,KEY,lambda:NOW)
+        self.assertEqual(client.sent,[161,160,216])
+        self.assertEqual((row['steps'],row['battery'],row['released']),(4660,81,True))
+        self.assertFalse(client.is_connected)
+
+    async def test_fail(self):
+        for pos in [3,5,8,12]:
+            c=Client()
+            data=bytearray(AUTH)
+            data[pos]^=1
+            c.replies[0]=data
+            with self.assertRaises(ValueError):
+                await m.read(c,KEY,lambda:NOW)
+            self.assertFalse(c.is_connected)
+            self.assertEqual(c.sent,[161])
+
+    async def test_connection_release(self):
+        c=Client()
+        async def stuck():
+            pass
+        c.disconnect=stuck
+        with self.assertRaisesRegex(ValueError, 'disconnect'):
+            await m.read(c, KEY,lambda:NOW)

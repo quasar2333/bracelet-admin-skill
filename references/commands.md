@@ -1,5 +1,7 @@
 # 命令手册
 
+Windows 上已绑定的 M2 使用 [Windows 现场试测](windows-m2.md) 的 `m2` 命令，最高管理员也可用。禁止走旧表校时或重新绑定。
+
 以下用 `bracelet-admin` 代表 npm 安装的命令。WorkBuddy 也可直接执行已安装技能的 `node scripts/cli.mjs`。所有结果以 JSON 输出。命令失败返回非零退出码。需要保存的结果用 `--out 新文件`，已有文件会被保护。
 
 用 `check-update` 查 GitHub 正式发布版。每次命令自动检查，异常或新版提示写到标准错误，业务结果仍用标准输出。照片、绑定、真实上报核对命令见[照片接入流程](photos.md)。

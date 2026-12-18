@@ -209,3 +209,23 @@ test('fixed scope creates only a fixed-gateway batch and returns its number', as
   assert.equal(result.completed[0].batchNo, 'SAMPLE')
   assert.equal(result.state, 'submitted')
 })
+test('do not issue legacy time sync to compact MACs or a mixed class, including changes after preview', async () => {
+  const preview = await plan(s, profile, 'sync', null, { students: '11' })
+  const before = submits.length
+  const old = watches[0].mac
+  watches[0].mac = '020000000001'
+  try {
+    await assert.rejects(
+      plan(s, profile, 'sync', null, { students: '11' }),
+      /M2/,
+    )
+    await assert.rejects(
+      plan(s, profile, 'sync', null, { 'class-id': '7' }),
+      /M2/,
+    )
+    await assert.rejects(apply(s, profile, preview.id), /M2/)
+    assert.equal(submits.length, before)
+  } finally {
+    watches[0].mac = old
+  }
+})

@@ -184,6 +184,13 @@ async function boundWatches(s, profile, ids, classId) {
           String(classroom.className) !== String(row.className))
       )
         continue
+      if (
+        /^[0-9a-f]{12}$/i.test(String(row.mac).trim()) ||
+        /^m2$/i.test(String(row.model || row.deviceModel || '').trim())
+      )
+        throw Error(
+          '范围包含 M2 或采集协议未核实的 12 位设备编号，已停止整批旧表校时。请分开处理。M2 用 m2 或已登记的 Mac gateway，禁止重复下发。',
+        )
       const binding = String(row.deviceId) + '/' + String(row.mac)
       if (found.has(id) && found.get(id) !== binding)
         throw new Error('同一学生有多个设备，须先核对绑定。')

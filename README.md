@@ -4,7 +4,7 @@
 
 ## 给 WorkBuddy 发一句话
 
-> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.3.0 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
+> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.4.0 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
 
 需要 Node.js 20 或更新版本，以及 Chrome、Edge 或 Playwright Chromium。没有已知平台入口时，首次使用在本机窗口粘贴平时登录的网址。有了入口，使用者只需在平台页面输入自己的账号、密码及平台要求的验证码。登录有效期间，后面的任务直接使用本机会话。
 
@@ -13,17 +13,17 @@
 **用 npx 安装到 WorkBuddy**。在终端运行下列一行，安装器写入当前用户的 `.workbuddy/skills/bracelet-admin-skill`。
 
 ```sh
-npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.3.0 bracelet-admin install workbuddy
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.4.0 bracelet-admin install workbuddy
 ```
 
 **用 npm 安装命令行**。包来源为 GitHub 的固定版本，npm 负责安装。安装后可以直接使用 `bracelet-admin`，也可以把技能安装到 Codex、Claude 或兼容 Agent Skills 的目录。
 
 ```sh
-npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.3.0
+npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.4.0
 bracelet-admin install workbuddy
 ```
 
-**用 Git 或 ZIP 安装**。从 [v1.3.0 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.3.0) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
+**用 Git 或 ZIP 安装**。从 [v1.4.0 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.4.0) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
 
 ```sh
 npm ci --ignore-scripts
@@ -39,12 +39,18 @@ node scripts/cli.mjs install workbuddy
 旧版需要先升级一次才有自动检查。确认升级时运行下列命令，原版本会备份到技能父目录的上一级，登录和回执保留。以后将标签替换成已核对的新版本。不要对 Git 源码目录使用安装器。
 
 ```sh
-npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.3.0 bracelet-admin install workbuddy --upgrade
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.4.0 bracelet-admin install workbuddy --upgrade
 ```
+
+## Windows 电脑接入 M2
+
+更新后可让 WorkBuddy 直接做[现场试测](references/windows-m2.md)。适用于 M2 01.63.01.00-7466。首次运行按固定校验值下载 Windows x64 蓝牙运行组件，无需手工安装 Python。新版自带 Windows 试点程序，需现场实测。暂时依赖电脑近距离采集，不改变学校固定网关。旧表校时指令不适用。
+
+> 这批 M2 已经绑好。请使用新版 m2 命令，按原照片清单核对第 1 只和学生，检查 Windows 环境与附近广播，先给我看预检结果。不要重绑或调用旧表校时。只在我授权后实测一轮，核对新表报告和学生趋势。
 
 ## 管理员接入模式
 
-平台验证的最高管理员可以使用照片建档、按班级和学号绑定、上报与学生趋势核对。有受信任的私有采集器时，还可在 Mac 上预检、分轮采集上传、查询状态、停止批次及单独授权心率测量。用 `status` 查看模式，`guide` 查看能做的事。采集器须在本机另行部署并登记，公开包不包含蓝牙驱动。固件报告不支持锁屏时不会下发锁屏指令。普通账号按平台原有权限操作。
+平台验证的最高管理员可以使用照片建档、按班级和学号绑定、上报与学生趋势核对。有受信任的私有采集器时，还可在 Mac 上预检、分轮采集上传、查询状态、停止批次及单独授权心率测量。用 `status` 查看模式，`guide` 查看能做的事。Mac 采集器仍须在本机另行部署并登记。固件报告不支持锁屏时不会下发锁屏指令。普通账号按平台原有权限操作。
 
 ## 可以直接怎么说
 

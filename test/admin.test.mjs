@@ -61,6 +61,7 @@ test('admin onboarding is restricted to approved commands and actual menu grants
     'apply',
     'receipt',
     'gateway',
+    'm2',
     'verify',
   ])
     checkCommand(profile, command)

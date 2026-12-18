@@ -159,6 +159,7 @@ export function checkCommand(profile, command, kind) {
       'apply',
       'receipt',
       'gateway',
+      'm2',
     ].includes(command)
   )
     return
@@ -246,9 +247,9 @@ export function guide(profile) {
       examples: [
         '按照片查重建档，再按班级和学号绑定。',
         '查这批手环的真实报告和学生趋势。',
-        '用已配置的 Mac 网关预检这批手环。',
+        '用 Windows 蓝牙或已登记的 Mac 采集器预检一只 M2。',
       ],
-      note: '蓝牙采集需要本机已安装、已登记的适配器。锁屏取决于设备固件。',
+      note: 'Windows 用 m2，Mac 用已登记的 gateway。锁屏取决于设备固件。',
     }
   const groups = Object.groupBy
     ? Object.groupBy(profile.menu, (p) => p.group)
