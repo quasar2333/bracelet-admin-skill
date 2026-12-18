@@ -42,6 +42,7 @@ const read = async (file) => {
     return null
   }
 }
+const firmwares = ['01.63.01.00-7466', '00.63.02.00-7432']
 async function input(flags) {
   check(flags.file, '请指定 --file 已核对的照片清单。')
   const { rows, report: r } = await photos({ file: flags.file })
@@ -49,10 +50,9 @@ async function input(flags) {
     !r.review.length &&
       !r.duplicates.length &&
       r.ready.every(
-        (d) =>
-          d.model.toUpperCase() === 'M2' && d.firmware === '01.63.01.00-7466',
+        (d) => d.model.toUpperCase() === 'M2' && firmwares.includes(d.firmware),
       ),
-    '需要逐只核对 MAC、型号和固件，清单只能含无重复的 M2 01.63.01.00-7466。',
+    '需要逐只核对 MAC、型号和固件，清单只能含无重复的 M2 01.63.01.00-7466 或 00.63.02.00-7432。',
   )
   check(!(flags.index && flags.all), '--index 和 --all 不能同时使用。')
   const idx = flags.index ?? '1'
@@ -100,6 +100,7 @@ async function target(s, p, item, index) {
   }
   return {
     index: item.index,
+    firmware: item.row.firmware,
     deviceNo,
     deviceId: id,
     studentId: b.studentId,
@@ -118,7 +119,8 @@ async function recheck(s, p, t, item) {
 export function report(t, r, now = Date.now()) {
   check(
     r?.id === t.deviceNo &&
-      r.firmware === '01.63.01.00-7466' &&
+      firmwares.includes(t.firmware) &&
+      r.firmware === t.firmware &&
       r.released === true,
     '身份或释放连接未确认。',
   )
@@ -164,6 +166,7 @@ export function report(t, r, now = Date.now()) {
     status: '0',
     rawJson: JSON.stringify({
       adapter: 'm2-hband-v1',
+      firmware: t.firmware,
       source_transport: 'windows_ble',
       bindId: t.bindId,
       observed_at: r.observed,
@@ -247,19 +250,24 @@ export async function localM2(flags) {
     return { state: flags.stop ? 'stop_requested' : 'active_marker', ...state }
   }
   if (flags.setup) {
-    options(flags, ['setup'])
-    return withRuntime((io) => io({ mode: 'check' }))
+    options(flags, ['setup', 'offline'])
+    return withRuntime((io) => io({ mode: 'check' }), flags.offline)
   }
   options(flags, ['file', 'index', 'all', 'nearby'])
   const items = await input(flags)
   return withRuntime(async (io) => {
-    const { seen } = await io({
+    const { seen, diagnostic } = await io({
       mode: 'nearby',
       ids: items.map((x) => x.deviceNo),
     })
     return {
       state: 'no_connection',
-      items: items.map((t) => ({
+      radio: diagnostic.radio,
+      m2Name: diagnostic.m2Name,
+      f8f8: diagnostic.f8f8,
+      items: items.map((t, i) => ({
+        reason: diagnostic.reasons[i],
+        firmware: t.row.firmware,
         index: t.index,
         tail: t.deviceNo.slice(-4),
         seen: seen.includes(t.deviceNo),
@@ -293,13 +301,16 @@ export async function collectM2(s, p, flags, runtime = withRuntime) {
   )
   const date = day()
   const account = hash([s.origin, s.userId, p.username, date])
-  const pilot = path.join(dir, account + '.pilot')
+  const pilot = (fw) => path.join(dir, hash([account, fw]) + '.pilot')
   if (targets.length > 1 || rounds > 1) {
-    const proof = await read(pilot)
-    check(
-      proof && targets.some((t) => hash(t) === proof.target),
-      '请先对本批一只表做单轮实测并核实入库和趋势，成功后再扩大。',
-    )
+    for (const fw of new Set(targets.map((t) => t.firmware))) {
+      const proof = await read(pilot(fw))
+      check(
+        proof &&
+          targets.some((t) => t.firmware === fw && hash(t) === proof.target),
+        '请先对本批 ' + fw + ' 的一只表做单轮实测并核实入库和趋势，再扩大。',
+      )
+    }
   }
   const digest = hash([account, targets, rounds, interval])
   const plan = flags.plan || randomUUID()
@@ -320,6 +331,7 @@ export async function collectM2(s, p, flags, runtime = withRuntime) {
       targets: targets.map((t) => ({
         index: t.index,
         tail: t.deviceNo.slice(-4),
+        firmware: t.firmware,
         studentId: t.studentId,
         bindTime: t.bindTime,
       })),
@@ -369,7 +381,11 @@ export async function collectM2(s, p, flags, runtime = withRuntime) {
         }
         if (await stopping()) break
         await io(
-          { mode: 'collect', ids: targets.map((t) => t.deviceNo) },
+          {
+            mode: 'collect',
+            ids: targets.map((t) => t.deviceNo),
+            firmware: targets.map((t) => t.firmware),
+          },
           async ({ seen }, readOne) => {
             for (const [i, t] of targets.entries()) {
               if (await stopping()) break
@@ -389,9 +405,13 @@ export async function collectM2(s, p, flags, runtime = withRuntime) {
               await submit(s, fresh, t, items[i], sample, record)
               verified++
               if (targets.length === 1 && rounds === 1)
-                await writeFile(pilot, JSON.stringify({ target: hash(t) }), {
-                  mode: 0o600,
-                })
+                await writeFile(
+                  pilot(t.firmware),
+                  JSON.stringify({ target: hash(t) }),
+                  {
+                    mode: 0o600,
+                  },
+                )
             }
           },
         )

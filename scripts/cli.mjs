@@ -34,6 +34,7 @@ const commands = {
   verify: { file: 'string', out: 'string', trend: 'boolean' },
   m2: {
     setup: 'boolean',
+    offline: 'string',
     nearby: 'boolean',
     file: 'string',
     index: 'string',

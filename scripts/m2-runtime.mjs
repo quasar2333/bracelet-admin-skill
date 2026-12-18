@@ -18,7 +18,7 @@ const worker = fileURLToPath(new URL('./m2_ble.py', import.meta.url))
 const cache = path.join(root, 'windows-ble')
 const hash = (b) => createHash('sha256').update(b).digest('hex')
 
-async function download(item, folder) {
+async function download(item, folder, offline) {
   const link = new URL(item.url)
   if (
     !['https://www.python.org', 'https://files.pythonhosted.org'].includes(
@@ -32,18 +32,24 @@ async function download(item, folder) {
     data = await readFile(key)
   } catch (e) {
     if (e.code !== 'ENOENT') throw e
-    try {
-      const res = await fetch(link, {
-        redirect: 'error',
-        signal: AbortSignal.timeout(60000),
-      })
-      if (!res.ok) throw Error()
-      data = Buffer.from(await res.arrayBuffer())
-    } catch {
-      throw Error(
-        '无法下载蓝牙组件，请检查网络后重试 m2 --setup。来源 ' + link.host,
-      )
-    }
+    if (offline) {
+      const name = decodeURIComponent(link.pathname.split('/').at(-1))
+      if (!/^[a-zA-Z0-9_!.-]+\.(whl|zip)$/.test(name))
+        throw Error('离线组件名称无效。')
+      data = await readFile(path.join(offline, name))
+    } else
+      try {
+        const res = await fetch(link, {
+          redirect: 'error',
+          signal: AbortSignal.timeout(60000),
+        })
+        if (!res.ok) throw Error()
+        data = Buffer.from(await res.arrayBuffer())
+      } catch {
+        throw Error(
+          '无法下载蓝牙组件，请检查网络后重试 m2 --setup。来源 ' + link.host,
+        )
+      }
   }
   if (data.length !== item.bytes || hash(data) !== item.sha256)
     throw Error('蓝牙组件校验失败，未运行')
@@ -74,13 +80,13 @@ export async function unpack(dir, get) {
 }
 
 // Keep only verified archives. Use a fresh runtime for each invocation.
-export async function withRuntime(fn) {
+export async function withRuntime(fn, offline) {
   if (process.platform !== 'win32' || process.arch !== 'x64')
     throw Error('本试点需要 64 位 Windows 和 x64 Node.js。Mac 使用 gateway。')
   await mkdir(cache, { recursive: true, mode: 0o700 })
   const dir = await mkdtemp(path.join(cache, 'run-'))
   try {
-    await unpack(dir, (item) => download(item, cache))
+    await unpack(dir, (item) => download(item, cache, offline))
     return await fn((job, callback) => exchange(dir, job, callback))
   } finally {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 })

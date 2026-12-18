@@ -25,16 +25,84 @@ def targets(ids):
     return ids
 
 
-def select(found, ids):
-    hits = {}
-    for device, ad in found.values():
-        value = ad.manufacturer_data.get(0xF8F8, b'')
-        key = value[::-1].hex().upper()
-        if key not in ids or (ad.local_name or '').upper() != 'M2':
-            continue
-        require(key not in hits, 'ambiguous')
-        hits[key] = device
-    return hits
+class Observations:
+    """Merge split advertisements only within one short scan and one Windows address."""
+    def __init__(self, ids):
+        self.ids = ids
+        self.candidates = {}
+        self.any_ble = False
+        self.any_m2 = False
+        self.any_vendor = False
+
+    def add(self, device, ad):
+        if getattr(ad, 'rssi', 0) == -127:
+            return
+        self.any_ble = True
+        address = device.address.replace(':','').replace('-','').upper()
+        name = (ad.local_name or '').strip().strip('\0').upper()
+        vendor = ad.manufacturer_data.get(0xF8F8, b'')
+        reverse = vendor[::-1].hex().upper()
+        direct = vendor.hex().upper()
+        fee7 = any(str(u).lower() in ('fee7', '0000fee7-0000-1000-8000-00805f9b34fb')
+                   for u in (ad.service_uuids or []))
+        self.any_m2 |= name == 'M2'
+        self.any_vendor |= bool(vendor)
+        if not (address in self.candidates or address in self.ids or reverse in self.ids
+                or direct in self.ids or name == 'M2' or fee7):
+            return
+        row = self.candidates.setdefault(address, {
+            'device':device,'names':set(),'vendor':set(),'fee7':False
+        })
+        if name:
+            row['names'].add(name)
+        if vendor:
+            row['vendor'].add(vendor)
+        row['fee7'] |= fee7
+
+    def result(self):
+        hits, reasons = {}, {}
+        for key in self.ids:
+            evidence = []
+            for address, row in self.candidates.items():
+                system = address == key
+                reverse = bytes.fromhex(key)[::-1] in row['vendor']
+                direct = bytes.fromhex(key) in row['vendor']
+                named = row['names'] == {'M2'}
+                if not (system or reverse or direct):
+                    continue
+                if len(row['vendor']) > 1 or (address in self.ids and not system):
+                    reason = 'conflict'
+                elif reverse and named:
+                    reason = 'manufacturer_and_name'
+                elif system and reverse and not row['names'] and row['fee7']:
+                    reason = 'manufacturer_address_service'
+                elif system and named and row['fee7'] and (direct or not row['vendor']):
+                    reason = 'address_name_service'
+                elif reverse:
+                    reason = 'manufacturer_only'
+                elif direct:
+                    reason = 'different_byte_order'
+                else:
+                    reason = 'address_only'
+                evidence.append((reason,row['device']))
+            if len(evidence)>1:
+                reasons[key]='ambiguous'
+            elif evidence:
+                reason,device=evidence[0]
+                reasons[key]=reason
+                if reason in ('manufacturer_and_name','manufacturer_address_service','address_name_service'):
+                    hits[key]=device
+            else:
+                reasons[key]='not_observed'
+        return hits, {'radio':self.any_ble, 'm2Name':self.any_m2, 'f8f8':self.any_vendor,
+                      'reasons':[reasons[k] for k in self.ids]}
+
+
+async def observe(scanner, ids):
+    batch = Observations(ids)
+    async with scanner(detection_callback=batch.add):
+        await asyncio.sleep(16)
+    return batch.result()
 
 
 def clock_packet(now):
@@ -44,11 +112,15 @@ def clock_packet(now):
                   t.hour, t.minute, t.second, 0, 1, 32]) + bytes(6)
 
 
-def verify(frame, key):
+FIRMWARES = {'01.63.01.00-7466':(7466,bytes.fromhex('01630100')),
+             '00.63.02.00-7432':(7432,bytes.fromhex('00630200'))}
+
+
+def verify(frame, key, expected):
     require(len(frame) == 20 and frame[0] == 0xA1 and frame[3] in (1, 6), 'auth')
     require(frame[12:18][::-1].hex().upper() == key, 'identity')
-    require(int.from_bytes(frame[4:6], 'big') == 7466 and
-            frame[6:10] == bytes.fromhex('01630100'), 'version')
+    actual = (int.from_bytes(frame[4:6], 'big'), bytes(frame[6:10]))
+    require(FIRMWARES.get(expected) == actual, 'version')
 
 
 def sample(battery, steps):
@@ -66,7 +138,8 @@ def one(items, uuid):
     return hits[0]
 
 
-async def read(client, key, now=lambda: datetime.now(timezone.utc)):
+async def read(client, key, now=lambda: datetime.now(timezone.utc), *, firmware='01.63.01.00-7466'):
+    require(firmware in FIRMWARES, 'version')
     inbox = asyncio.Queue(maxsize=64)
 
     def receive(_, data):
@@ -91,11 +164,11 @@ async def read(client, key, now=lambda: datetime.now(timezone.utc)):
         require('write' in tx.properties and 'notify' in rx.properties, 'gatt')
         await asyncio.wait_for(client.start_notify(rx, receive), 7)
         auth = await exchange(clock_packet(now()))
-        verify(auth, key)
+        verify(auth, key, firmware)
         battery = await exchange(bytes([0xA0]) + bytes(19))
         steps = await exchange(bytes([0xD8]) + bytes(19))
         data = sample(battery, steps)
-        data.update(observed=now().isoformat(), id=key, firmware='01.63.01.00-7466')
+        data.update(observed=now().isoformat(), id=key, firmware=firmware)
         await asyncio.wait_for(client.stop_notify(rx), 6)
     finally:
         try:
@@ -121,17 +194,19 @@ async def main():
         return
     ids = targets(job['ids'])
     require(job['mode'] in ('nearby', 'collect'), 'mode')
-    found = await asyncio.wait_for(BleakScanner.discover(timeout=10, return_adv=True), 18)
-    hits = select(found, ids)
-    emit({'seen': [k for k in ids if k in hits]})
+    hits, diagnostic = await asyncio.wait_for(observe(BleakScanner, ids), 28)
+    emit({'seen': [k for k in ids if k in hits], 'diagnostic':diagnostic})
     if job['mode'] != 'collect':
         return
-    for key in ids:
+    versions = job['firmware']
+    require(isinstance(versions, list) and len(versions)==len(ids)
+            and all(v in FIRMWARES for v in versions), 'version')
+    for key,version in zip(ids,versions):
         if key not in hits:
             continue
         if sys.stdin.readline().strip() != 'read ' + key:
             return
-        emit(await read(BleakClient(hits[key], timeout=20, pair=False), key))
+        emit(await read(BleakClient(hits[key], timeout=20, pair=False), key, firmware=version))
 
 
 if __name__ == '__main__':

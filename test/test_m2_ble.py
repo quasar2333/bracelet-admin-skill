@@ -39,13 +39,42 @@ class Client:
 
 class WindowsTest(unittest.IsolatedAsyncioTestCase):
     def test_select(self):
-        other = Obj(local_name='M2', manufacturer_data={0xF8F8: bytes(6)})
-        ad = Obj(local_name='M2', manufacturer_data={0xF8F8: bytes.fromhex(KEY)[::-1]})
-        self.assertEqual(m.select({1: ('a', ad), 2: ('b', other)}, [KEY]), {KEY:'a'})
-        with self.assertRaises(ValueError):
-            m.select({1: ('a', ad), 2: ('b', ad)}, [KEY])
+        def ad(name, data=b'', services=()):
+            return Obj(local_name=name, manufacturer_data={0xF8F8:data},service_uuids=services)
+        device=Obj(address='02:00:00:00:00:01')
+        other=Obj(address='02:00:00:00:00:02')
+        batch=m.Observations([KEY])
+        self.assertFalse(batch.result()[1]['radio'])
+        batch.add(other,ad('M2'))
+        self.assertFalse(batch.result()[0])
+        batch.add(device,ad(None,bytes.fromhex(KEY)[::-1]))
+        self.assertFalse(batch.result()[0])
+        batch.add(device,ad('M2'))
+        self.assertEqual(batch.result()[0],{KEY:device})
+        batch.add(other,ad('M2',bytes.fromhex(KEY)[::-1]))
+        self.assertEqual(batch.result()[0],{})
+        self.assertEqual(batch.result()[1]['reasons'],['ambiguous'])
         with self.assertRaises(ValueError):
             m.targets([KEY,KEY])
+
+    def test_windows_service_and_identity(self):
+        device=Obj(address='02:00:00:00:00:01')
+        for name, value, wanted in [('M2',b'',True),(None,bytes.fromhex(KEY)[::-1],True),
+                                    ('M2',bytes(6),False),('other',bytes.fromhex(KEY)[::-1],False),
+                                    (None,b'',False)]:
+            batch=m.Observations([KEY])
+            batch.add(device,Obj(local_name=name, manufacturer_data={0xF8F8:value},service_uuids=['fee7']))
+            self.assertEqual(KEY in batch.result()[0],wanted)
+
+    async def test_separate_version(self):
+        c=Client()
+        with self.assertRaisesRegex(ValueError,'version'):
+            await m.read(c,KEY,lambda:NOW,firmware='00.63.02.00-7432')
+        self.assertEqual(c.sent,[161])
+        c=Client()
+        c.replies[0]=AUTH[:4]+(7432).to_bytes(2,'big')+bytes.fromhex('00630200')+AUTH[10:]
+        row=await m.read(c,KEY,lambda:NOW,firmware='00.63.02.00-7432')
+        self.assertEqual(row['firmware'],'00.63.02.00-7432')
 
     def test_data(self):
         self.assertEqual(m.clock_packet(NOW).hex(), 'a100000007ea0b0a0b2116000120000000000000')

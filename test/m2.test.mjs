@@ -22,6 +22,7 @@ const sample = {
 }
 const t = {
   deviceNo: id,
+  firmware: sample.firmware,
   bindTime: '2026-11-10 11:12:00',
   studentId: 2,
   bindId: 3,
@@ -153,6 +154,16 @@ test('Windows pilot, binding change, missing device, one-use authorization, resp
   assert.equal(result.missing, 1)
   assert.equal(result.verified, 1)
   assert.equal(writes, 1)
+  const mixed = JSON.parse(
+    await (await import('node:fs/promises')).readFile(file),
+  )
+  mixed[1].firmware = '00.63.02.00-7432'
+  await writeFile(file, JSON.stringify(mixed))
+  assert.equal(
+    (await preview({ index: '2' })).targets[0].firmware,
+    mixed[1].firmware,
+  )
+  await assert.rejects(preview({ all: true }), /7432/)
   trend = false
   await assert.rejects(run((await preview({})).plan), /趋势/)
   assert.equal(writes, 1)
