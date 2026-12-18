@@ -4,6 +4,7 @@ import json
 import re
 import sys
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 CAMPUS = timezone(timedelta(hours=8))
 SERVICE, NOTIFY, WRITE = [
@@ -48,7 +49,7 @@ class Observations:
         self.any_m2 |= name == 'M2'
         self.any_vendor |= bool(vendor)
         if not (address in self.candidates or address in self.ids or reverse in self.ids
-                or direct in self.ids or name == 'M2' or fee7):
+                or direct in self.ids or name == 'M2'):
             return
         row = self.candidates.setdefault(address, {
             'device':device,'names':set(),'vendor':set(),'fee7':False
@@ -98,11 +99,144 @@ class Observations:
                       'reasons':[reasons[k] for k in self.ids]}
 
 
-async def observe(scanner, ids):
-    batch = Observations(ids)
-    async with scanner(detection_callback=batch.add):
-        await asyncio.sleep(16)
-    return batch.result()
+def payload(buf):
+    try:
+        return bytes(buf)
+    except (TypeError, BufferError):
+        from winrt.windows.storage.streams import DataReader
+        reader = DataReader.from_buffer(buf)
+        data = bytearray(reader.unconsumed_buffer_length)
+        reader.read_bytes(data)
+        return bytes(data)
+
+
+def fields(ad):
+    """Read only M2 identity fields. Some projections fail to materialize typed vectors."""
+    try:
+        return (ad.local_name,
+                [payload(m.data) for m in ad.manufacturer_data if m.company_id == 0xF8F8],
+                list(ad.service_uuids))
+    except Exception:
+        name, vendors, services = '', [], []
+        for section in ad.data_sections:
+            tag = section.data_type
+            if tag not in (2, 3, 8, 9, 255):
+                continue
+            data = payload(section.data)
+            if tag in (2, 3):
+                services.extend(data[i:i+2][::-1].hex() for i in range(0,len(data)-1,2))
+            elif tag in (8, 9):
+                text = data.decode('utf-8')
+                require(not name or name == text, 'conflicting_names')
+                name = text
+            elif data[:2] == b'\xf8\xf8':
+                vendors.append(data[2:])
+        return name, vendors, services
+
+
+class WindowsScan:
+    """Separate WinRT event delivery from parsing. Keep unrelated devices out of diagnostics."""
+    def __init__(self, ids):
+        self.batch = Observations(ids)
+        self.received = False
+        self.failed = None
+        self.invalid = set()
+        self.types = {}
+
+    def event(self, event):
+        self.received = True
+        address = None
+        try:
+            if event.raw_signal_strength_in_dbm == -127:
+                return
+            address = event.bluetooth_address.to_bytes(6, 'big').hex().upper()
+            name, values, services = fields(event.advertisement)
+            require(all(len(v) == 6 for v in values), 'vendor_length')
+            kind = {0:'public', 1:'random'}.get(getattr(event, 'bluetooth_address_type', None))
+            device = SimpleNamespace(address=address)
+            for value in values or [b'']:
+                self.batch.add(device, SimpleNamespace(local_name=name,
+                    manufacturer_data={0xF8F8:value}, service_uuids=services))
+            if address in self.batch.candidates and kind:
+                if self.types.setdefault(address, kind) != kind:
+                    self.invalid.add(address)
+        except Exception as exc:
+            if address:
+                self.invalid.add(address)
+            self.failed = type(exc).__name__
+
+    def result(self, stopped=None):
+        hits, info = self.batch.result()
+        if stopped:
+            state = 'interrupted'
+        elif not self.received:
+            state = 'no_events'
+        elif self.failed:
+            state = 'partial' if info['radio'] else 'decode_failed'
+        else:
+            state = 'ok' if info['radio'] else 'out_of_range'
+        info['windows'] = {'state':state, 'error':stopped or self.failed}
+        for i, key in enumerate(self.batch.ids):
+            if stopped or (key in hits and hits[key].address in self.invalid):
+                hits.pop(key, None)
+                info['reasons'][i] = 'interrupted' if stopped else 'conflict'
+        return hits, info
+
+
+async def watch(watcher, ids, duration=16):
+    scan = WindowsScan(ids)
+    loop = asyncio.get_running_loop()
+    ended = asyncio.Event()
+    failure = None
+
+    def finish(args):
+        nonlocal failure
+        if args.error:
+            failure = args.error.name
+        ended.set()
+
+    received = watcher.add_received(lambda _, e: loop.call_soon_threadsafe(scan.event, e))
+    stopped = watcher.add_stopped(lambda _, e: loop.call_soon_threadsafe(finish, e))
+    try:
+        watcher.start()
+        try:
+            await asyncio.wait_for(ended.wait(), duration)
+            failure = failure or 'EARLY_STOP'
+        except TimeoutError:
+            if watcher.status.name != 'STARTED':
+                failure = watcher.status.name
+    finally:
+        try:
+            if watcher.status.name in ('CREATED', 'STARTED'):
+                watcher.stop()
+            if watcher.status.name == 'STOPPING':
+                await asyncio.wait_for(ended.wait(), 3)
+            await asyncio.sleep(0)
+            if watcher.status.name != 'STOPPED':
+                failure = failure or watcher.status.name
+        finally:
+            watcher.remove_received(received)
+            watcher.remove_stopped(stopped)
+    hits, info = scan.result(failure)
+    return hits, info, scan.types
+
+
+async def observe(ids):
+    from bleak.backends.winrt.util import assert_mta
+    from winrt.windows.devices.bluetooth import BluetoothAdapter
+    from winrt.windows.devices.bluetooth.advertisement import (
+        BluetoothLEAdvertisementWatcher, BluetoothLEScanningMode)
+    from winrt.windows.devices.radios import RadioState
+    await assert_mta()
+    adapter = await BluetoothAdapter.get_default_async()
+    require(adapter is not None, 'no_adapter')
+    require(adapter.is_central_role_supported, 'no_ble_central')
+    radio = await adapter.get_radio_async()
+    require(radio is not None and radio.state == RadioState.ON, 'radio_off')
+    # M2 uses legacy advertising. Do not opt in to extended scanning on the driver.
+    watcher = BluetoothLEAdvertisementWatcher()
+    watcher.scanning_mode = BluetoothLEScanningMode.ACTIVE
+    return await watch(watcher, ids)
 
 
 def clock_packet(now):
@@ -185,7 +319,8 @@ def emit(row):
 
 async def main():
     require(sys.platform == 'win32', 'windows')
-    from bleak import BleakClient, BleakScanner
+    from bleak import BleakClient
+    from bleak.backends.device import BLEDevice
     from bleak.backends.winrt.client import BleakClientWinRT  # verify WinRT dependencies
     from bleak.backends.winrt.scanner import BleakScannerWinRT
     job = json.loads(sys.stdin.readline())
@@ -194,7 +329,7 @@ async def main():
         return
     ids = targets(job['ids'])
     require(job['mode'] in ('nearby', 'collect'), 'mode')
-    hits, diagnostic = await asyncio.wait_for(observe(BleakScanner, ids), 28)
+    hits, diagnostic, types = await asyncio.wait_for(observe(ids), 28)
     emit({'seen': [k for k in ids if k in hits], 'diagnostic':diagnostic})
     if job['mode'] != 'collect':
         return
@@ -206,7 +341,10 @@ async def main():
             continue
         if sys.stdin.readline().strip() != 'read ' + key:
             return
-        emit(await read(BleakClient(hits[key], timeout=20, pair=False), key, firmware=version))
+        address = hits[key].address
+        device = BLEDevice(bytes.fromhex(address).hex(':').upper(), 'M2', None)
+        options = {'address_type':types[address]} if address in types else {}
+        emit(await read(BleakClient(device, timeout=20, pair=False, winrt=options), key, firmware=version))
 
 
 if __name__ == '__main__':

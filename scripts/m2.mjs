@@ -262,6 +262,7 @@ export async function localM2(flags) {
     })
     return {
       state: 'no_connection',
+      windows: diagnostic.windows,
       radio: diagnostic.radio,
       m2Name: diagnostic.m2Name,
       f8f8: diagnostic.f8f8,
@@ -386,7 +387,9 @@ export async function collectM2(s, p, flags, runtime = withRuntime) {
             ids: targets.map((t) => t.deviceNo),
             firmware: targets.map((t) => t.firmware),
           },
-          async ({ seen }, readOne) => {
+          async ({ seen, diagnostic }, readOne) => {
+            if (diagnostic?.windows)
+              await record({ state: 'scan', windows: diagnostic.windows, radio: diagnostic.radio })
             for (const [i, t] of targets.entries()) {
               if (await stopping()) break
               if (!seen.includes(t.deviceNo)) {

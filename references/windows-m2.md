@@ -32,7 +32,13 @@ M2 广播只用于识别，业务读数需要电脑连接获取。禁止将 M2 �
 
 可直接对经原图核对的两种固件混合清单运行 `m2 --nearby --file checked.json --all`。照片序号始终沿用原文件，只查可见性，无需拆清单。不要把广播可见当作授权或已绑定。无关设备身份不记录、不输出。
 
-- radio 为 false 时，电脑在这轮没有收到可用蓝牙广播。检查 Windows 本机蓝牙、低功耗蓝牙支持、应用权限。可以换现场电脑核对，不操作学校网关。
+新版直接读取 Windows 本机蓝牙事件，使用标准广播模式。一次只开一个约 16 秒的观察窗口。先看 windows.state 和 windows.error，再看 radio。只反馈状态、错误类型、布尔量和照片序号，不发周围设备列表。
+
+- no_adapter、no_ble_central、radio_off 表示适配器不存在、不支持 BLE 中央角色或蓝牙不可用。请在表旁的实体 Windows 电脑上运行。
+- no_events 表示 Windows 观察器没有交给本进程任何广播事件。将表放在电脑旁，打开系统添加设备中的蓝牙搜索做对照。只看能否发现，不配对，关闭搜索窗口后再核对一次。不要反复重试、改安全策略或调整学校网关。
+- interrupted 表示观察提前中止，本轮所有候选都已丢弃。检查 windows.error。RESOURCE_IN_USE 时结束其他搜索再试一次。策略限制交给现场管理员处理。
+- out_of_range 表示只有离开范围的通知。decode_failed 表示收到事件但没有可用结果。partial 表示有可用结果且有部分广播解析失败。不要根据这几个状态断言蓝牙已关闭或表有故障。
+- ok 表示本轮收到了可解析的广播，仍需逐只核对 seen 和 reason。radio 为 false 表示无可用广播，不能据此判定设备号错误。
 - radio 为 true 时，m2Name 和 f8f8 仅表示附近是否出现相应特征。not_observed 表示没收到符合该地址的证据，应现场核对照片完整 MAC、是否被手机连接占用、距离和电量。
-- manufacturer_only、address_only、different_byte_order 表示证据不齐。conflict、ambiguous 表示冲突或重复。都不连接。只反馈照片序号、以上布尔量和 reason 给技术人员。
+- manufacturer_only、address_only、different_byte_order 表示证据不齐。conflict、ambiguous 表示冲突或重复。都不连接。只反馈上述诊断字段和 reason 给技术人员。
 - 有厂商完整反序地址和 M2 名称，或系统地址、厂商完整地址、FEE7 服务都匹配且名称缺失，或系统地址、M2 名称、FEE7 都匹配且厂商地址无矛盾时，才进入候选。连接后先核对指定服务和特征，再以认证回复里的完整 MAC、设备号和固件复核，失败则断开。不同固件不得互相替代，未确认的能力不下发。

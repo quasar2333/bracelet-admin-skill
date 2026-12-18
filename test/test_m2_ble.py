@@ -107,3 +107,85 @@ class WindowsTest(unittest.IsolatedAsyncioTestCase):
         c.disconnect=stuck
         with self.assertRaisesRegex(ValueError, 'disconnect'):
             await m.read(c, KEY,lambda:NOW)
+
+
+def packet(name='M2', data=bytes.fromhex(KEY)[::-1], kind=1, rssi=-45):
+    ad = Obj(local_name=name, manufacturer_data=[Obj(data=data, company_id=0xF8F8)] if data else [],
+             service_uuids=['fee7'])
+    return Obj(advertisement=ad, raw_signal_strength_in_dbm=rssi,
+               bluetooth_address=int(KEY,16), bluetooth_address_type=kind)
+
+
+class Watcher:
+    def __init__(self, *events, interrupt=False):
+        self.events, self.interrupt = events, interrupt
+        self.status = Obj(name='CREATED')
+
+    def add_received(self, fn):
+        self.recv = fn
+        return 'rx'
+
+    def add_stopped(self, fn):
+        self.end = fn
+        return 'end'
+
+    def start(self):
+        self.status.name = 'STARTED'
+        for event in self.events:
+            self.recv(self,event)
+        if self.interrupt:
+            self.status.name = 'ABORTED'
+            self.end(self,Obj(error=Obj(name='RESOURCE_IN_USE')))
+
+    def stop(self):
+        self.status.name = 'STOPPED'
+        self.end(self,Obj(error=0))
+
+    def remove_received(self, token):
+        assert token == 'rx'
+        self.recv = None
+
+    def remove_stopped(self, token):
+        assert token == 'end'
+        self.end = None
+
+
+class WindowsScanTest(unittest.IsolatedAsyncioTestCase):
+    async def test_scan_states_and_release(self):
+        for events, state in [([], 'no_events'), ([packet(rssi=-127)], 'out_of_range'),
+                              ([Obj()], 'decode_failed'), ([packet(data=None),packet(name='')], 'ok')]:
+            watcher = Watcher(*events)
+            hits, info, types = await m.watch(watcher,[KEY],.01)
+            self.assertEqual(info['windows']['state'],state)
+            self.assertEqual(watcher.status.name,'STOPPED')
+            self.assertIsNone(watcher.recv)
+            self.assertIsNone(watcher.end)
+            self.assertEqual(KEY in hits,state == 'ok')
+            if hits:
+                self.assertEqual(types[KEY],'random')
+            self.assertNotIn(KEY,str(info))
+
+    async def test_early_stop_discards_candidates(self):
+        w = Watcher(packet(),interrupt=True)
+        hits, info, _ = await m.watch(w,[KEY],1)
+        self.assertEqual(hits,{})
+        self.assertEqual(info['windows'],dict(state='interrupted',error='RESOURCE_IN_USE'))
+        self.assertIsNone(w.recv)
+
+    def test_malformed_identity_and_address_type_conflict(self):
+        for bad in [packet(data=b'bad'),packet(kind=0)]:
+            batch=m.WindowsScan([KEY])
+            batch.event(packet())
+            batch.event(bad)
+            self.assertFalse(batch.result()[0])
+            self.assertEqual(batch.result()[1]['reasons'],['conflict'])
+
+    def test_raw_section_fallback(self):
+        event=packet()
+        event.advertisement=Obj(data_sections=[
+            Obj(data_type=3,data=bytes.fromhex('e7fe')),
+            Obj(data_type=255,data=bytes.fromhex('f8f8')+bytes.fromhex(KEY)[::-1])])
+        batch=m.WindowsScan([KEY])
+        batch.event(event)
+        self.assertIn(KEY,batch.result()[0])
+        self.assertEqual(batch.result()[1]['reasons'],['manufacturer_address_service'])
