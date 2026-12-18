@@ -1,6 +1,14 @@
 // Pinned Windows x64 embeddable Python + wheel files. No pip, shell or global install.
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  writeFile,
+} from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
@@ -59,7 +67,8 @@ async function download(item, folder, offline) {
   return data
 }
 
-export async function unpack(dir, get) {
+async function contents(get) {
+  const entries = new Map()
   for (const item of files) {
     const data = await get(item)
     if (data.length !== item.bytes || hash(data) !== item.sha256)
@@ -72,25 +81,83 @@ export async function unpack(dir, get) {
           .some((s) => !s || s === '.' || s === '..' || /[\\:]/.test(s))
       )
         throw Error('组件路径无效')
-      const out = path.join(dir, name)
+      if (entries.has(name)) throw Error('组件路径重复')
+      entries.set(name, bytes)
+    }
+  }
+  return entries
+}
+
+const unexpected = () => {
+  throw Error('蓝牙运行目录与组件不符，已停止。请核查本机缓存，不要重发。')
+}
+
+// Check the entire tree, including extra modules, without trusting an on-disk manifest.
+export async function verifyTree(dir, entries) {
+  const expected = new Map()
+  for (const [name, bytes] of entries) {
+    const parts = name.split('/')
+    for (let i = 1; i < parts.length; i++)
+      expected.set(parts.slice(0, i).join('/'), null)
+    expected.set(name, bytes)
+  }
+  async function walk(prefix) {
+    const here = path.join(dir, prefix)
+    const meta = await lstat(here)
+    if (!meta.isDirectory() || meta.isSymbolicLink()) unexpected()
+    for (const file of await readdir(here)) {
+      const key = prefix ? prefix + '/' + file : file
+      const bytes = expected.get(key)
+      if (bytes === undefined) unexpected()
+      expected.delete(key)
+      if (bytes === null) await walk(key)
+      else {
+        const full = path.join(here, file)
+        const st = await lstat(full)
+        if (
+          !st.isFile() ||
+          st.nlink !== 1 ||
+          st.size !== bytes.length ||
+          !(await readFile(full)).equals(bytes)
+        )
+          unexpected()
+      }
+    }
+  }
+  await walk('')
+  if (expected.size) unexpected()
+}
+
+// A verified, versioned runtime avoids mass removal at the end of a successful upload.
+export async function prepare(folder, get) {
+  const entries = await contents(get)
+  const dir = path.join(
+    folder,
+    'runtime-' + hash(JSON.stringify(files)).slice(0, 24),
+  )
+  const existing = await lstat(dir).catch((err) => {
+    if (err.code !== 'ENOENT') throw err
+    return null
+  })
+  if (!existing) {
+    const staging = await mkdtemp(path.join(folder, 'prepare-'))
+    for (const [name, bytes] of entries) {
+      const out = path.join(staging, name)
       await mkdir(path.dirname(out), { recursive: true })
       await writeFile(out, bytes, { flag: 'wx' })
     }
+    await rename(staging, dir)
   }
+  await verifyTree(dir, entries)
+  return dir
 }
 
-// Keep only verified archives. Use a fresh runtime for each invocation.
 export async function withRuntime(fn, offline) {
   if (process.platform !== 'win32' || process.arch !== 'x64')
     throw Error('本试点需要 64 位 Windows 和 x64 Node.js。Mac 使用 gateway。')
   await mkdir(cache, { recursive: true, mode: 0o700 })
-  const dir = await mkdtemp(path.join(cache, 'run-'))
-  try {
-    await unpack(dir, (item) => download(item, cache, offline))
-    return await fn((job, callback) => exchange(dir, job, callback))
-  } finally {
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
-  }
+  const dir = await prepare(cache, (item) => download(item, cache, offline))
+  return fn((job, callback) => exchange(dir, job, callback))
 }
 async function exchange(dir, job, callback) {
   const env = Object.fromEntries(

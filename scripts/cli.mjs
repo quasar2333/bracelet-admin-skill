@@ -36,6 +36,8 @@ const commands = {
     setup: 'boolean',
     offline: 'string',
     nearby: 'boolean',
+    bench: 'boolean',
+    clock: 'boolean',
     file: 'string',
     index: 'string',
     all: 'boolean',
@@ -79,7 +81,7 @@ const commands = {
   report: { out: 'string' },
 }
 const help =
-  'bracelet-admin check-update | install [workbuddy|codex|claude|agents] [--upgrade] | photos --image 照片 或 --file 清单 | enroll/pair/verify --file 清单 | m2 --setup / --file 清单 [--index 序号 | --all] | gateway --file 清单 或 --status 或 --stop | status | login [--url URL] | guide | catalog [页面键] | query 类型 | sync --fixed / --students ID,ID / --class-id ID | import 类型 --file 文件 | template 类型 --out 文件 | apply 预览号 | receipt 预览号 | batch 批次号 | report --out 文件 | page 页面键 | logout。详细参数见 references/commands.md。'
+  'bracelet-admin check-update | install [workbuddy|codex|claude|agents] [--upgrade] | photos --image 照片 或 --file 清单 | enroll/pair/verify --file 清单 | m2 --setup / --bench --file 清单 --index 序号 [--clock] / --file 清单 [--index 序号 | --all] | gateway --file 清单 或 --status 或 --stop | status | login [--url URL] | guide | catalog [页面键] | query 类型 | sync --fixed / --students ID,ID / --class-id ID | import 类型 --file 文件 | template 类型 --out 文件 | apply 预览号 | receipt 预览号 | batch 批次号 | report --out 文件 | page 页面键 | logout。详细参数见 references/commands.md。'
 
 async function saveOutput(file, data) {
   if (!file) throw new Error('请指定 --out 新文件。')
@@ -154,7 +156,12 @@ async function main(args) {
     return gateway(flags)
   if (
     cmd === 'm2' &&
-    (flags.setup || flags.nearby || flags.stop || flags.status)
+    (flags.setup ||
+      flags.nearby ||
+      flags.bench ||
+      flags.clock ||
+      flags.stop ||
+      flags.status)
   )
     return localM2(flags)
   const s = await session()

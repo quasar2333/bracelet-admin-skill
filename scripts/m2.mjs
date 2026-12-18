@@ -237,7 +237,79 @@ function options(flags, allowed) {
     '请把本机检查、附近核对、预检、执行和停止分开操作。',
   )
 }
-export async function localM2(flags) {
+// Unissued watches have no confirmed wearer. This branch has no platform session.
+async function bench(flags, runtime) {
+  options(flags, ['bench', 'clock', 'index', 'file'])
+  check(
+    flags.bench && flags.index,
+    '本地试读需 --bench 和明确的 --index 序号。',
+  )
+  const [t] = await input(flags)
+  const device = {
+    index: t.index,
+    tail: t.deviceNo.slice(-4),
+    firmware: t.row.firmware,
+    uploaded: false,
+  }
+  if (!flags.clock)
+    return {
+      ...device,
+      state: 'bench_preview',
+      note: '未连接。核对实物后，经授权加 --clock 仅本机认证校时、读当日步数和电量，不上报。',
+    }
+  check(inWindow(Date.now()), '仅工作日北京时间 07:30 至 17:30。')
+  const run = randomUUID()
+  const stop = path.join(dir, run + '.stop')
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  await writeFile(active, JSON.stringify({ run, rounds: 1, mode: 'bench' }), {
+    flag: 'wx',
+    mode: 0o600,
+  }).catch((e) => {
+    if (e.code === 'EEXIST')
+      throw Error('已有未结束批次，请先核对 m2 --status。')
+    throw e
+  })
+  try {
+    return await runtime((io) =>
+      io(
+        { mode: 'collect', ids: [t.deviceNo], firmware: [device.firmware] },
+        async ({ seen, diagnostic }, readOne) => {
+          if (!seen.includes(t.deviceNo))
+            return { ...device, state: 'not_seen', diagnostic }
+          if ((await read(stop)) || !inWindow(Date.now()))
+            return { ...device, state: 'stopped' }
+          const sample = await readOne(t.deviceNo)
+          check(
+            sample.id === t.deviceNo &&
+              sample.firmware === device.firmware &&
+              sample.released === true &&
+              Number.isInteger(sample.steps) &&
+              sample.steps >= 0 &&
+              sample.steps < 2147483648 &&
+              Number.isInteger(sample.battery) &&
+              sample.battery >= 0 &&
+              sample.battery <= 100 &&
+              inWindow(Date.parse(sample.observed)),
+            '本机读数、身份或断开状态异常。',
+          )
+          return {
+            ...device,
+            state: 'bench_verified',
+            released: true,
+            steps: sample.steps,
+            battery: sample.battery,
+            observed: sample.observed,
+          }
+        },
+      ),
+    )
+  } finally {
+    await unlink(active)
+  }
+}
+
+export async function localM2(flags, runtime = withRuntime) {
+  if (flags.bench || flags.clock) return bench(flags, runtime)
   if (flags.status || flags.stop) {
     options(flags, [flags.status ? 'status' : 'stop'])
     const state = await read(active)
@@ -389,7 +461,11 @@ export async function collectM2(s, p, flags, runtime = withRuntime) {
           },
           async ({ seen, diagnostic }, readOne) => {
             if (diagnostic?.windows)
-              await record({ state: 'scan', windows: diagnostic.windows, radio: diagnostic.radio })
+              await record({
+                state: 'scan',
+                windows: diagnostic.windows,
+                radio: diagnostic.radio,
+              })
             for (const [i, t] of targets.entries()) {
               if (await stopping()) break
               if (!seen.includes(t.deviceNo)) {
