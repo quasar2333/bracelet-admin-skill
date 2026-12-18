@@ -337,7 +337,7 @@ export async function localM2(flags, runtime = withRuntime) {
   }
   options(flags, ['file', 'index', 'all', 'nearby'])
   const items = await input(flags)
-  return withRuntime(async (io) => {
+  return runtime(async (io) => {
     const { seen, diagnostic } = await io({
       mode: 'nearby',
       ids: items.map((x) => x.deviceNo),
@@ -354,6 +354,15 @@ export async function localM2(flags, runtime = withRuntime) {
         index: t.index,
         tail: t.deviceNo.slice(-4),
         seen: seen.includes(t.deviceNo),
+        sameAddress: seen.includes(t.deviceNo)
+          ? diagnostic.links?.[i]?.sameAddress ?? null
+          : null,
+        addressType:
+          seen.includes(t.deviceNo) &&
+          diagnostic.links?.[i]?.sameAddress === true &&
+          ['public', 'random'].includes(diagnostic.links[i].addressType)
+            ? diagnostic.links[i].addressType
+            : null,
       })),
     }
   })

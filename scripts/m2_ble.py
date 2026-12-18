@@ -180,6 +180,12 @@ class WindowsScan:
             if stopped or (key in hits and hits[key].address in self.invalid):
                 hits.pop(key, None)
                 info['reasons'][i] = 'interrupted' if stopped else 'conflict'
+        # Preserve input order. Never disclose alternate radio addresses or unrelated devices.
+        info['links'] = [
+            {'sameAddress': hits[key].address == key,
+             'addressType': self.types.get(key) if hits[key].address == key else None}
+            if key in hits else None for key in self.batch.ids
+        ]
         return hits, info
 
 

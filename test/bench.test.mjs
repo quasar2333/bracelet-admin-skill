@@ -91,3 +91,24 @@ test('bench requires an explicit watch and clock confirmation, never issues plat
   assert.equal(network.mock.callCount(), 0)
   assert.deepEqual(await readdir(path.join(root, 'm2-windows')), [])
 })
+
+test('nearby checks address type without connecting or displaying an alternate address', async (ctx) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'm2-nearby-'))
+  ctx.after(() => rm(root,{ recursive: true, force: true }))
+  const { localM2 } = await import('../scripts/m2.mjs')
+  const file = path.join(root,'input.json')
+  const ids = ['020000000001','020000000002','020000000003']
+  await writeFile(file, JSON.stringify(ids.map(mac => ({
+    mac, firmware: '01.63.01.00-7466', model:'M2',verified:true,
+  }))))
+  const result = await localM2({file, all:true, nearby:true}, fn => fn(job => {
+    assert.deepEqual(job,{mode:'nearby', ids})
+    return { seen:ids.slice(0,2), diagnostic:{
+      reasons:['manufacturer_and_name','manufacturer_and_name','conflict'],
+      links:[{sameAddress:true,addressType:'public'}, {sameAddress:false,addressType:'random'},null],
+    } }
+  }))
+  assert.deepEqual(result.items.map(x=>x.addressType), ['public',null,null])
+  assert.deepEqual(result.items.map(x=>x.sameAddress), [true,false,null])
+  for (const mac of ids) assert.equal(JSON.stringify(result).includes(mac), false)
+})

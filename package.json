@@ -1,6 +1,6 @@
 {
   "name": "bracelet-admin-skill",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "description": "用本人的平台账号查询手环、按范围校时、批量导入表格、按照片建档、绑定学生和查上报，供 WorkBuddy 等 Agent 使用。",
   "type": "module",
   "bin": {

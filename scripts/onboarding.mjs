@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { observations, pulse, trendEvidence } from './report-check.mjs'
+import { fixedGatewayEvidence, observations, pulse, trendEvidence } from './report-check.mjs'
 import { call, requirePage } from './platform.mjs'
 import {
   deviceNo,
@@ -218,6 +218,7 @@ export async function followUp(s, profile, file, trend = false) {
             r.status === '0',
         )
         .sort((a, b) => b.reportTime.localeCompare(a.reportTime))
+      row.fixedGateway = fixedGatewayEvidence(reports, b)
       const last = reports[0]
       row.state = 'no_recent_report'
       if (last) {

@@ -163,6 +163,9 @@ class WindowsScanTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(KEY in hits,state == 'ok')
             if hits:
                 self.assertEqual(types[KEY],'random')
+                self.assertEqual(info['links'],[dict(sameAddress=True,addressType='random')])
+            else:
+                self.assertEqual(info['links'],[None])
             self.assertNotIn(KEY,str(info))
 
     async def test_early_stop_discards_candidates(self):
@@ -179,6 +182,16 @@ class WindowsScanTest(unittest.IsolatedAsyncioTestCase):
             batch.event(bad)
             self.assertFalse(batch.result()[0])
             self.assertEqual(batch.result()[1]['reasons'],['conflict'])
+
+    def test_alias_with_matching_vendor_does_not_supply_an_address_type(self):
+        event=packet()
+        event.bluetooth_address=int('020000000099',16)
+        batch=m.WindowsScan([KEY])
+        batch.event(event)
+        hits,info=batch.result()
+        self.assertIn(KEY,hits)
+        self.assertEqual(info['links'],[dict(sameAddress=False,addressType=None)])
+        self.assertNotIn('020000000099',str(info))
 
     def test_raw_section_fallback(self):
         event=packet()
