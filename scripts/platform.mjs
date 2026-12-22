@@ -228,6 +228,7 @@ export async function access(s) {
     userId: String(info.user.userId),
     username: info.user.userName,
     onboardingAdmin,
+    fleetAdmin: onboardingAdmin || roles.includes('codex_ops_admin'),
     menu,
   }
 }
@@ -245,7 +246,7 @@ export function guide(profile) {
       pages: profile.menu.map((p) => p.title),
       permissions: profile.menu.flatMap((p) => Object.keys(p.actions)),
       examples: [
-        '按照片查重建档，再按班级和学号绑定。',
+        '按照片查重建档并登记 M2 自动采集，实际领表后按班级和学号核对交接。',
         '查这批手环的真实报告和学生趋势。',
         '用 Windows 蓝牙或已登记的 Mac 采集器预检一只 M2。',
       ],

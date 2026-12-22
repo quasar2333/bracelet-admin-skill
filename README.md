@@ -6,7 +6,7 @@
 
 ## 给 WorkBuddy 发一句话
 
-> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.4.5 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
+> 请安装 https://github.com/quasar2333/bracelet-admin-skill 的 v1.5.0 手环管理员技能到 WorkBuddy，按 README 的 npx 命令安装，检查账号状态并带我完成首次登录，然后告诉我能做什么。
 
 需要 Node.js 20 或更新版本，以及 Chrome、Edge 或 Playwright Chromium。没有已知平台入口时，首次使用在本机窗口粘贴平时登录的网址。有了入口，使用者只需在平台页面输入自己的账号、密码及平台要求的验证码。登录有效期间，后面的任务直接使用本机会话。
 
@@ -15,17 +15,17 @@
 **用 npx 安装到 WorkBuddy**。在终端运行下列一行，安装器写入当前用户的 `.workbuddy/skills/bracelet-admin-skill`。
 
 ```sh
-npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.4.5 bracelet-admin install workbuddy
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.5.0 bracelet-admin install workbuddy
 ```
 
 **用 npm 安装命令行**。包来源为 GitHub 的固定版本，npm 负责安装。安装后可以直接使用 `bracelet-admin`，也可以把技能安装到 Codex、Claude 或兼容 Agent Skills 的目录。
 
 ```sh
-npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.4.5
+npm install -g https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.5.0
 bracelet-admin install workbuddy
 ```
 
-**用 Git 或 ZIP 安装**。从 [v1.4.5 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.4.5) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
+**用 Git 或 ZIP 安装**。从 [v1.5.0 发布页](https://github.com/quasar2333/bracelet-admin-skill/releases/tag/v1.5.0) 下载 Source code (zip) 并解压，或者用 Git 获取同一标签。在解压出的目录运行：
 
 ```sh
 npm ci --ignore-scripts
@@ -41,12 +41,16 @@ node scripts/cli.mjs install workbuddy
 旧版需要先升级一次才有自动检查。确认升级时运行下列命令，原版本会备份到技能父目录的上一级，登录和回执保留。以后将标签替换成已核对的新版本。不要对 Git 源码目录使用安装器。
 
 ```sh
-npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.4.5 bracelet-admin install workbuddy --upgrade
+npx --yes --package=https://codeload.github.com/quasar2333/bracelet-admin-skill/tar.gz/refs/tags/v1.5.0 bracelet-admin install workbuddy --upgrade
 ```
 
 ## M2 固定网关和现场诊断
 
-固定网关的定时采集需要学校服务器独立部署和启用。启用后，现场无需常驻电脑。技能负责核对档案、当前绑定、网关来源和学生趋势，安装技能不会启动学校采集。未交接的表只做隔离试测。新表还没发给学生时保留原绑定。
+学校服务器启用采集登记后，平台管理员和运维管理员用照片清单建档，技能会为已核实的 M2 登记自动采集。支持 01.63.01.00-7466 和 00.63.02.00-7432。学校网关在采集时段按覆盖情况短连、校时，读步数和电量，现场无需常驻电脑。旧表沿用原广播。其他型号或固件须核对采集适配。
+
+未交接只记设备，保留学生原绑定。本人实际领表并核实后，使用 `pair --file checked.json --handover` 预览和确认，从次日起计入学生。重试同一交接不会顺延。详见[照片接入](references/photos.md)。
+
+> 我把这批手环的设备信息照片发给你。先帮我查重建档，把能接学校网关的都登记好。还没发给学生，别改绑定。帮我分清哪些今天传回了数据，哪些还没读到。
 
 > 这批 M2 用学校固定网关。先按清单查今天的网关上报和趋势，分开列出有多次记录的、只有一次的、来源没核实的和没绑定的。不要重绑、校时或用电脑补报。
 

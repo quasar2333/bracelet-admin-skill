@@ -262,3 +262,74 @@ test('one checked photo file can carry an assignment, unresolved and duplicate p
   await assert.rejects(preview([row, row]), /重复/)
   await assert.rejects(preview([row, { ...second }]), /学号/)
 })
+
+test('fleet enrollment and explicit next-day handover, including a retry with existing records', async () => {
+  const admin = { ...profile, fleetAdmin: true }
+  devices = []
+  bindings = []
+  reports = []
+  fail = false
+  writes.length = 0
+  mock()
+  const normal = global.fetch
+  let registered = false
+  let signed = false
+  let registerCalls = 0
+  global.fetch = async (url, init) => {
+    const payload = (data) => Response.json({ code: 200, data })
+    switch (url.pathname) {
+      case '/api/biz/deviceReport/m2-register': {
+        registerCalls++
+        const body = JSON.parse(init.body)
+        assert.deepEqual(body, { deviceId: 1, deviceNo: deviceNo(mac), model: 'M2',
+          firmware: first.firmware, verified: true })
+        registered = true
+        return payload({ seq: 1001, accepted: false })
+      }
+      case '/api/biz/deviceReport/fleet-status':
+        return payload({ rows: registered ? [{ deviceNo: deviceNo(mac), seq: 1001,
+          phase: signed ? 'NEXT_DAY' : 'DEVICE', reported: false, state: 'MISSED' }] : [] })
+      case '/api/biz/deviceReport/m2-handover': {
+        const body = JSON.parse(init.body)
+        assert.deepEqual(body, { deviceId: 1, deviceNo: deviceNo(mac),
+          studentId: 23, bindId: 99, confirmed: true })
+        signed = true
+        return payload({ seq: 1001, effective: '2030-01-02' })
+      }
+      default: return normal(url, init)
+    }
+  }
+  const changed = { ...second, firmware: '00.63.02.00-9999' }
+  await writeFile(file, JSON.stringify([first, changed]))
+  const make = () => plan(s, admin, 'enroll', null, { file })
+  const preview = await make()
+  assert.equal(preview.selection.fleet.register.length, 1)
+  assert.equal(preview.selection.fleet.review.length, 1)
+  assert.equal(registerCalls, 0)
+  const firstSubmit = await apply(s, admin, preview.id)
+  assert.equal(firstSubmit.state, 'processed')
+  assert.equal(firstSubmit.fleet[0].registered, true)
+  assert.equal(firstSubmit.fleet[0].accepted, false)
+  assert.equal((await apply(s, admin, (await make()).id)).state, 'processed')
+  assert.deepEqual(writes, ['/api/biz/deviceInfo/importData'])
+  assert.equal(registerCalls, 2)
+  await writeFile(file, JSON.stringify([{ ...first, studentNo: '0012', classId: 7 }]))
+  const check = await followUp(s, admin, file)
+  assert.equal(check.devices[0].state, 'unbound')
+  assert.equal(check.devices[0].collection.reported, false)
+  assert.equal(check.devices[0].collection.state, 'MISSED')
+  devices = [devices[0]]
+  const handover = () => plan(s, admin, 'pair', null, { file, handover: true })
+  await assert.rejects(plan(s, profile, 'pair', null, { file, handover: true }), /管理员/)
+  const a = await handover()
+  assert.equal(signed, false)
+  const r = await apply(s, admin, a.id)
+  assert.equal(r.state, 'processed')
+  assert.match(r.completed[0].message, /2030-01-02/)
+  assert.equal(signed, true)
+  assert.equal((await apply(s, admin, (await handover()).id)).state, 'processed')
+  assert.equal(writes.filter((w) => w.endsWith('/studentDeviceBind')).length, 1)
+  const stale = await handover()
+  bindings[0].id++
+  await assert.rejects(apply(s, admin, stale.id), /已改变/)
+})

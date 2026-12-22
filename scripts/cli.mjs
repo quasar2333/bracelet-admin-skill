@@ -30,7 +30,7 @@ const commands = {
     xlsx: 'string',
   },
   enroll: { file: 'string' },
-  pair: { file: 'string' },
+  pair: { file: 'string', handover: 'boolean' },
   verify: { file: 'string', out: 'string', trend: 'boolean' },
   m2: {
     setup: 'boolean',
@@ -81,7 +81,7 @@ const commands = {
   report: { out: 'string' },
 }
 const help =
-  'bracelet-admin check-update | install [workbuddy|codex|claude|agents] [--upgrade] | photos --image 照片 或 --file 清单 | enroll/pair/verify --file 清单 | m2 --setup / --bench --file 清单 --index 序号 [--clock] / --file 清单 [--index 序号 | --all] | gateway --file 清单 或 --status 或 --stop | status | login [--url URL] | guide | catalog [页面键] | query 类型 | sync --fixed / --students ID,ID / --class-id ID | import 类型 --file 文件 | template 类型 --out 文件 | apply 预览号 | receipt 预览号 | batch 批次号 | report --out 文件 | page 页面键 | logout。详细参数见 references/commands.md。'
+  'bracelet-admin check-update | install [workbuddy|codex|claude|agents] [--upgrade] | photos --image 照片 或 --file 清单 | enroll/verify --file 清单 | pair --file 清单 [--handover] | m2 --setup / --bench --file 清单 --index 序号 [--clock] / --file 清单 [--index 序号 | --all] | gateway --file 清单 或 --status 或 --stop | status | login [--url URL] | guide | catalog [页面键] | query 类型 | sync --fixed / --students ID,ID / --class-id ID | import 类型 --file 文件 | template 类型 --out 文件 | apply 预览号 | receipt 预览号 | batch 批次号 | report --out 文件 | page 页面键 | logout。详细参数见 references/commands.md。'
 
 async function saveOutput(file, data) {
   if (!file) throw new Error('请指定 --out 新文件。')

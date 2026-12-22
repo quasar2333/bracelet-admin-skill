@@ -8,7 +8,8 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
-import { onboarding, submitDevices, submitPair } from './onboarding.mjs'
+import { registerFleet } from './fleet.mjs'
+import { confirmHandover, onboarding, submitDevices, submitPair } from './onboarding.mjs'
 import { call, requirePage, root } from './platform.mjs'
 
 export const imports = {
@@ -216,12 +217,15 @@ async function boundWatches(s, profile, ids, classId) {
     className: classroom?.className,
   }
 }
+function workCount(sel, handover) {
+  return sel.pending.length + (handover ? sel.existing.length : sel.fleet?.register.length || 0)
+}
 async function verifyPlan(s, profile, p) {
   if (['enroll', 'pair'].includes(p.type)) {
-    const fresh = await onboarding(s, profile, p.type, p.file)
+    const fresh = await onboarding(s, profile, p.type, p.file, p.handover)
     if (
       JSON.stringify(fresh) !== JSON.stringify(p.selection) ||
-      !fresh.pending.length
+      !workCount(fresh, p.handover)
     )
       throw new Error('清单或平台状态已改变，请重新预览。')
     return fresh
@@ -250,14 +254,15 @@ export async function plan(s, profile, type, kind, flags) {
   if (['enroll', 'pair'].includes(type)) {
     if (!flags.file) throw new Error('请指定 --file。')
     const file = path.resolve(flags.file)
-    const selection = await onboarding(s, profile, type, file)
-    if (!selection.pending.length)
+    const handover = type === 'pair' && flags.handover === true
+    const selection = await onboarding(s, profile, type, file, handover)
+    if (!workCount(selection, handover))
       return {
         state: 'nothing_pending',
         account: profile.username,
         ...selection,
       }
-    op = { type, file, selection }
+    op = { type, file, selection, handover }
   } else if (type === 'sync') {
     const classId = flags['class-id']
     if ([flags.fixed, flags.students, classId].filter(Boolean).length !== 1)
@@ -308,9 +313,13 @@ export async function plan(s, profile, type, kind, flags) {
     ...op,
     note:
       type === 'enroll'
-        ? '仅建档，跳过已有、冲突和未核实照片。未绑定、未下发，也未验证上报。'
+        ? (op.selection.fleet.register.length
+          ? '仅导入缺少的档案，并登记清单中的兼容 M2 自动采集。学校网关短连会校时、读步数和电量。未交接只记设备。登记成功后仍需查上报。'
+          : '仅补缺失档案。请查看 fleet.review，未获登记回执不能认定已接入。')
         : type === 'pair'
-          ? '仅新增绑定，不替换已有绑定。需要另查采集与上报。'
+          ? (op.handover
+            ? '仅在确认本人已实际领表后执行。补缺少的绑定并确认交接，次日起计入学生。已有交接不顺延。'
+            : '仅新增绑定，不替换已有绑定，未确认 M2 交接。')
           : type === 'import'
             ? '已检查扩展名、文件头和指纹；工作簿内容及行级匹配由平台在导入时校验。'
             : flags.fixed
@@ -363,7 +372,7 @@ export async function apply(s, profile, id) {
   }
   const targets =
     p.type === 'pair'
-      ? checked.pending
+      ? [...checked.pending, ...(p.handover ? checked.existing : [])]
       : p.type === 'enroll'
         ? ['devices']
         : p.type === 'sync' && p.scope === 'students'
@@ -382,10 +391,18 @@ export async function apply(s, profile, id) {
     let data
     try {
       if (p.type === 'enroll') {
-        result.reconciliation = await submitDevices(s, profile, checked.pending)
+        result.reconciliation = checked.pending.length
+          ? await submitDevices(s, profile, checked.pending)
+          : { accepted: true, found: [], missing: [] }
         result.completed = result.reconciliation.found.map((target) => ({
           target,
         }))
+        result.fleet = checked.fleet.register.length
+          ? await registerFleet(s, profile, checked.fleet.register)
+          : []
+        result.review = checked.fleet.review
+        if (result.fleet.some((r) => !r.registered))
+          throw new Error('部分采集登记未确认。请按 fleet 和建档回执逐项核对，勿重复导入。')
         if (
           !result.reconciliation.accepted ||
           result.reconciliation.missing.length
@@ -395,7 +412,8 @@ export async function apply(s, profile, id) {
           )
         continue
       } else if (p.type === 'pair') {
-        data = await submitPair(s, profile, target)
+        if (!p.handover || !target.bindId) data = await submitPair(s, profile, target)
+        if (p.handover) data = await confirmHandover(s, profile, target)
       } else if (p.type === 'import') {
         const form = new FormData()
         form.append('file', new Blob([checked.bytes]), path.basename(p.file))

@@ -8,6 +8,8 @@ Windows 上已绑定的 M2 使用 [Windows 现场试测](windows-m2.md) 的 `m2`
 
 最高管理员模式 onboarding_admin 支持照片流程、接入所需的 classes、students、devices、bindings 查询，以及本机 gateway 适配器。其余通用业务命令适用于有对应权限的普通账号。使用 `gateway --status` 和 `gateway --stop` 管理已登记的本机批次，参数和回执见[Mac 网关](photos.md#mac-网关)。
 
+兼容 M2 的 `enroll --file checked.json` 会预览建档及自动采集登记。实际领表且身份核实后用 `pair --file checked.json --handover` 预览交接，两项均由 `apply 预览号` 提交。生效日以回执为准。用 `verify --file checked.json --trend` 区分设备上报和学生记录。
+
 ## 账号和目录
 
 | 命令 | 作用 |

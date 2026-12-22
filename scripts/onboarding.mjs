@@ -1,3 +1,4 @@
+import { roster, enrollmentScope } from './fleet.mjs'
 import { readFile } from 'node:fs/promises'
 import { fixedGatewayEvidence, observations, pulse, trendEvidence } from './report-check.mjs'
 import { call, requirePage } from './platform.mjs'
@@ -56,7 +57,7 @@ export async function binding(s, profile, device, studentId) {
     throw new Error('当前绑定不一致或已被占用，已停止，未执行换绑。')
   return b
 }
-async function pairing(s, profile, file) {
+async function pairing(s, profile, file, handover) {
   requirePage(profile, 'biz/studentDeviceBind', 'biz:studentDeviceBind:add')
   const rows = JSON.parse(await readFile(file, 'utf8'))
   if (!Array.isArray(rows) || !rows.length)
@@ -77,6 +78,7 @@ async function pairing(s, profile, file) {
       )
   }
   const devices = await inventory(s, profile)
+  const registry = handover ? await roster(s, profile) : null
   const pending = [],
     existing = [],
     used = new Set(),
@@ -108,11 +110,16 @@ async function pairing(s, profile, file) {
     students.add(studentId)
     const device = await findDevice(s, profile, id, devices)
     const b = await binding(s, profile, device, studentId)
+    const enrolled = registry?.get(id)
+    if (handover && (!Number.isSafeInteger(enrolled?.seq) || enrolled.seq <= 0 ||
+        device.deviceNo !== id || !['DEVICE', 'NEXT_DAY', 'ISSUED'].includes(enrolled.phase)))
+      throw new Error('第 ' + (i + 1) + ' 行需核对 M2 采集登记及交接状态。')
     const target = {
       index: i + 1,
       deviceNo: id,
       deviceId: device.id,
       platformNo: device.deviceNo,
+      ...(handover ? { bindId: b?.id ?? null, seq: enrolled.seq } : {}),
       studentId,
       classId: row.classId,
       studentNo: row.studentNo,
@@ -122,11 +129,26 @@ async function pairing(s, profile, file) {
   return { pending, existing }
 }
 
-export async function onboarding(s, profile, type, file) {
+export async function onboarding(s, profile, type, file, handover = false) {
   if (!file) throw new Error('请指定 --file。')
-  return type === 'enroll'
-    ? enrollment(s, profile, file)
-    : pairing(s, profile, file)
+  if (type === 'pair') return pairing(s, profile, file, handover)
+  const selection = await enrollment(s, profile, file)
+  return { ...selection, fleet: enrollmentScope(profile, selection) }
+}
+
+export async function confirmHandover(s, profile, target) {
+  if (!profile.fleetAdmin) throw new Error('未获交接确认权限。')
+  const device = { id: target.deviceId, deviceNo: target.platformNo }
+  const b = await binding(s, profile, device, target.studentId)
+  if (!b || (target.bindId != null && target.bindId !== b.id)) throw new Error('交接前绑定发生变化。')
+  const { data } = await call(s, '/biz/deviceReport/m2-handover', {
+    method: 'POST',
+    json: { deviceId: target.deviceId, deviceNo: target.deviceNo, studentId: target.studentId,
+      bindId: b.id, confirmed: true },
+  })
+  if (data?.seq !== target.seq || !/^\d{4}-\d{2}-\d{2}$/.test(data?.effective))
+    throw new Error('交接回执待核实，请查平台。')
+  return { msg: '已确认交接，计入学生的起始日为 ' + data.effective }
 }
 
 export async function submitDevices(s, profile, targets) {
@@ -180,6 +202,7 @@ export async function followUp(s, profile, file, trend = false) {
   const { report } = await photos({ file })
   const devices = []
   const inventoryIndex = await inventory(s, profile)
+  const collection = profile.fleetAdmin ? await roster(s, profile).catch(() => null) : null
   const day = new Intl.DateTimeFormat('sv-SE', {
     dateStyle: 'short',
     timeZone: 'Asia/Shanghai',
@@ -187,6 +210,11 @@ export async function followUp(s, profile, file, trend = false) {
   for (const { deviceNo: id, screen, index } of report.ready) {
     const row = { index, deviceNo: id, screen }
     devices.push(row)
+    const live = collection?.get(id)
+    if (live) {
+      const { seq, reported, state, phase, gateway, attemptGateway, accepted } = live
+      row.collection = { seq, reported, state, phase, gateway, attemptGateway, accepted }
+    } else if (profile.fleetAdmin) row.collection = { state: collection ? 'NOT_LISTED' : 'UNAVAILABLE' }
     try {
       const device = await findDevice(s, profile, id, inventoryIndex)
       const b = await binding(s, profile, device)
